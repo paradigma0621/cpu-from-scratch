@@ -11,5 +11,8 @@ CHIP Mux {
     OUT out;
 
     PARTS:
-    //// Replace this comment with your code.
+    Not(in=sel, out=nsel);
+    And(a=a, b=nsel, out=a1);
+    And(a=b, b=sel, out=a2);
+    Or(a=a1, b=a2, out=out);
 }

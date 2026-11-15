@@ -11,5 +11,9 @@ CHIP Xor {
     OUT out;
 
     PARTS:
-    //// Replace this comment with your code.
+    Not(in=b, out=nb);
+    Not(in=a, out=na);
+    And(a=a, b=nb, out=and1);
+    And(a=na, b=b, out=and2);
+    Or(a=and1, b=and2, out=out);
 }

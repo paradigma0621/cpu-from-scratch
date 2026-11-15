@@ -6,10 +6,13 @@
  * Or gate:
  * if (a or b) out = 1, else out = 0 
  */
+ // OR =  NAND( NOT a, NOT b )
 CHIP Or {
     IN a, b;
     OUT out;
 
     PARTS:
-    //// Replace this comment with your code.
+    Not(in=a, out=na);
+    Not(in=b, out=nb);
+    Nand(a=na, b=nb, out=out);
 }

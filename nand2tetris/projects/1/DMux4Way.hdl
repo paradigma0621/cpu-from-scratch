@@ -14,5 +14,10 @@ CHIP DMux4Way {
     OUT a, b, c, d;
 
     PARTS:
-    //// Replace this comment with your code.
+    // sel[1] decide a metade: (a,b) se 0, (c,d) se 1
+    DMux(in=in, sel=sel[1], a=inAB, b=inCD);
+
+    // sel[0] decide a saída dentro de cada metade
+    DMux(in=inAB, sel=sel[0], a=a, b=b);
+    DMux(in=inCD, sel=sel[0], a=c, b=d);
 }
