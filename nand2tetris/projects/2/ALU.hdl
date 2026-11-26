@@ -41,5 +41,29 @@ CHIP ALU {
         ng;      // if (out < 0)  equals 1, else 0
 
     PARTS:
-    //// Replace this comment with your code.
-}
+        Not16(in=x, out=negateXInput);
+        Mux4Way16(a=x, b[15]=false, c=negateXInput, d[0..15]=true, sel[1]=nx, sel[0]=zx, out=xMux);
+
+        Not16(in=y, out=negateYInput);
+        Mux4Way16(a=y, b[15]=false, c=negateYInput, d[0..15]=true, sel[1]=ny, sel[0]=zy, out=yMux);
+    
+        Add16(a=xMux, b=yMux, out=xPlusY); 
+        And16(a=xMux, b=yMux, out=xAndY); 
+        Mux16(a=xAndY, b=xPlusY, sel=f, out=outLevel2); 
+
+
+        Not16(in=outLevel2, out=negateOutLevel2); 
+        Mux16(a=outLevel2, b=negateOutLevel2, sel=no, out=out); 
+
+        Mux16(a=outLevel2, b=negateOutLevel2, sel=no, out[0..7]=outroOut1); 
+        Mux16(a=outLevel2, b=negateOutLevel2, sel=no, out[8..15]=outroOut2); 
+        Mux16(a=outLevel2, b=negateOutLevel2, sel=no, out[15]=out15Bit); 
+   Or8Way(in=outroOut1, out= outOr8Way1);
+    Or8Way(in=outroOut2, out= outOr8Way2);
+    Or(a=outOr8Way1, b=outOr8Way2, out=outOr16Way);
+    Not(in=outOr16Way, out=zr);
+
+
+    And(a=out15Bit, b=true, out=ng);
+
+    }

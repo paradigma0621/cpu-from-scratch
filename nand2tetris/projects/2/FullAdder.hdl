@@ -11,5 +11,8 @@ CHIP FullAdder {
         carry;   // Left bit of a + b + c
 
     PARTS:
-    //// Replace this comment with your code.
+    HalfAdder(a = a, b = b, sum=sumAB , carry=carryAB);
+    HalfAdder(a = sumAB, b = c, sum=sum, carry=carryBC);
+    
+    Or(a=carryAB, b=carryBC, out=carry);
 }
