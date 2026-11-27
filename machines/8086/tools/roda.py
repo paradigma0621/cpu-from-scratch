@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
+OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
 B = os.path.join(ROOT, "build", "computador")
 
 

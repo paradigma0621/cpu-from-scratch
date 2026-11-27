@@ -15,13 +15,13 @@ import sys
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-N2T = os.path.abspath(os.path.join(ROOT, "..", "nand2tetris"))
+N2T = os.path.abspath(os.path.join(ROOT, "..", "hack"))
 FPGA = os.path.join(N2T, "fpga")
 HDL = os.path.join(ROOT, "hdl")
 GEN = os.path.join(ROOT, "build", "gen")
 BUILD = os.path.join(ROOT, "build", "testes")
 SIMJ = os.path.join(N2T, "tools", "HardwareSimulator.sh")
-OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
+OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
 ENV = dict(os.environ, PATH=OSS + os.pathsep + os.environ["PATH"])
 IVERILOG = [os.path.join(OSS, "iverilog"), "-g2012", "-Wall", "-Wno-timescale", "-Wno-portbind",
             "-Wno-implicit-dimensions", "-I", os.path.join(FPGA, "sim")]

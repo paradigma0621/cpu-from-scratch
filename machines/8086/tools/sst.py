@@ -15,11 +15,11 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-N2T = os.path.abspath(os.path.join(ROOT, "..", "nand2tetris"))
+N2T = os.path.abspath(os.path.join(ROOT, "..", "hack"))
 SST = os.path.join(ROOT, "testes", "sst")
 B = os.path.join(ROOT, "build", "sst")
 GEN = os.path.join(ROOT, "build", "gen")
-OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
+OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
 ENV = dict(os.environ, PATH=OSS + os.pathsep + os.environ["PATH"])
 IVERILOG = os.path.join(OSS, "iverilog")
 VVP = os.path.join(OSS, "vvp")

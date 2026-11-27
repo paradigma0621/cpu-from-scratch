@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Traduz os .hdl do computador 8086 para Verilog (build/gen/) usando o
-tradutor do projeto Hack (nand2tetris/fpga/tools/hdl2v.py), sem modificá-lo.
+tradutor do projeto Hack (../hack/fpga/tools/hdl2v.py), sem modificá-lo.
 
 Os chips básicos (Not, And, Mux16, Add16, Register...) são os SEUS, dos
 projetos 1, 2 e 3 do nand2tetris. RAM16K e ROM32K são primitivos (sim/prims/).
@@ -9,7 +9,7 @@ import os
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-N2T = os.path.abspath(os.path.join(ROOT, "..", "nand2tetris"))
+N2T = os.path.abspath(os.path.join(ROOT, "..", "hack"))
 sys.path.insert(0, os.path.join(N2T, "fpga", "tools"))
 import hdl2v  # noqa: E402
 
