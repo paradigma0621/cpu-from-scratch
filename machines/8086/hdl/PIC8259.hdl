@@ -11,7 +11,7 @@
  * EOI: escrever qualquer valor na porta 20h encerra a interrupção em serviço.
  *   sel  esta é a porta acessada (20h/21h)    a0  bit 0 do endereço
  *   wr   escrita (pulso)                       data  byte escrito
- *   dataOut  byte lido (IMR na porta 21h; 0 na 20h)
+ *   dataOut  byte lido (IMR na porta 21h; 0 na 20h e quando sel = 0)
  */
 CHIP PIC8259 {
     IN irq[8], sel, a0, wr, data[8], inta, reset;
@@ -76,5 +76,8 @@ CHIP PIC8259 {
     Or(a=s4, b=s5, out=v2a);  Or(a=s6, b=s7, out=v2b);  Or(a=v2a, b=v2b, out=v2);
     Or16(a[0]=v0, a[1]=v1, a[2]=v2, a[3]=true, b=false, out[0..7]=vector);
 
-    Mux16(a=false, b[0..7]=imrOut, sel=a0, out[0..7]=dataOut);
+    // só responde quando é a porta acessada: senão o IMR apareceria em
+    // qualquer porta ímpar (o barramento de E/S junta as saídas por OU)
+    And(a=sel, b=a0, out=rdImr);
+    Mux16(a=false, b[0..7]=imrOut, sel=rdImr, out[0..7]=dataOut);
 }

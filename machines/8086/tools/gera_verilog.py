@@ -19,6 +19,15 @@ PRIMS = os.path.join(ROOT, "sim", "prims")
 
 hdl2v.BUILTINS["RAM16K"] = {"ins": [("in", 16), ("load", 1), ("address", 14)],
                             "outs": [("out", 16)], "hidden": ["clk", "ce"]}
+# O disco é primitivo no Verilog (sim/prims/Disk.v lê e grava o arquivo da imagem).
+# O hdl/Disk.hdl é só a versão de mentira (um RAM16K) para o simulador oficial,
+# então fica de fora da tradução.
+hdl2v.BUILTINS["Disk"] = {"ins": [("sector", 16), ("word", 8), ("in", 16), ("load", 1)],
+                          "outs": [("out", 16)], "hidden": ["clk", "ce"]}
+SO_JAVA = {"Disk.hdl"}
+_glob = hdl2v.glob.glob
+hdl2v.glob = type(hdl2v.glob)("glob")
+hdl2v.glob.glob = lambda p: [f for f in _glob(p) if os.path.basename(f) not in SO_JAVA]
 
 def lint(dirpath):
     """Regras do HDL do nand2tetris que o hdl2v não verifica mas o simulador

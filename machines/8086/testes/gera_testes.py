@@ -629,11 +629,13 @@ def t_computer():
 
     ports = [0x20, 0x21, 0x22, 0x1F, 0x40, 0x43, 0x44, 0x3F, 0x3F8, 0x3FD, 0x3FF, 0x3F7, 0x400,
              0x420, 0x2021, 0xFFFF, 0] + [R.getrandbits(16) for _ in range(20)]
-    write_test("IODecoder", [("port", 16)], [("pic", 1), ("pit", 1), ("uart", 1)],
+    ports += [0x1F0, 0x1F3, 0x1F7, 0x1EF, 0x1F8, 0x3F0, 0x5F0, 0x1E0, 0x9F0]
+    write_test("IODecoder", [("port", 16)], [("pic", 1), ("pit", 1), ("uart", 1), ("ide", 1)],
                [({"port": p_}, "eval") for p_ in ports],
                lambda i: {"pic": int(i["port"] in (0x20, 0x21)),
                           "pit": int(0x40 <= i["port"] <= 0x43),
-                          "uart": int(0x3F8 <= i["port"] <= 0x3FF)})
+                          "uart": int(0x3F8 <= i["port"] <= 0x3FF),
+                          "ide": int(0x1F0 <= i["port"] <= 0x1F7)})
 
     # UART8250
     u = {"tx": 0, "txs": 0, "rbr": 0, "dr": 0, "ier": 0}
@@ -734,7 +736,7 @@ def t_computer():
         req = pc["irr"] & ~pc["imr"] & 0xFF
         n = [k for k in range(8) if pc["isr"] >> k & 1]
         return {"intr": int(req != 0 and pc["isr"] == 0), "vector": 8 + (n[0] if n else 0),
-                "dataOut": pc["imr"] if i["a0"] else 0}
+                "dataOut": pc["imr"] if i["sel"] and i["a0"] else 0}
     z = {"irq": 0, "sel": 0, "a0": 0, "wr": 0, "data": 0, "inta": 0, "reset": 0}
 
     def st_(**kw):
@@ -749,6 +751,93 @@ def t_computer():
                              ("reset", 1)], [("intr", 1), ("vector", 8), ("dataOut", 8)], steps, m_pic)
 
 
+def t_ide():
+    """IDE: grava 2 setores (5 e 6) palavra a palavra, lê o setor 6 inteiro de
+    volta (confere a virada de setor e o fim do DRQ) e mexe nos registradores.
+    Setores abaixo de 64: no simulador oficial o Disk é um RAM16K de 64 setores.
+    Gerador aleatório próprio, para não mudar os valores dos outros testes."""
+    Ri = random.Random(1990)
+    d = {"count": 0, "lba0": 0, "lba1": 0, "lba2": 0, "drive": 0, "prev": 0,
+         "word": 0, "sector": 0, "left": 0, "drq": 0, "disk": {}}
+
+    def dup(b):
+        return b | b << 8
+
+    def m(i, kind):
+        s = [int(i["sel"] and i["a"] == k) for k in range(8)]
+        if kind == "clock":
+            c = i["data"] & 0xFF
+            go = s[7] and i["wr"] and (c & 0b11001110) == 0 and c & 0x20
+            acc = int(bool(s[0] and (i["rd"] or i["wr"])))
+            step = d["prev"] and not acc and d["drq"]
+            sec_end = step and d["word"] == 255
+            left_dec = (d["left"] - 1) & 0xFF
+            done = sec_end and left_dec == 0
+            if s[0] and i["wr"] and d["drq"]:
+                d["disk"][(d["sector"], d["word"])] = i["data"]
+            word = 0 if go else (d["word"] + 1) & 0xFF if step else d["word"]
+            sector = (d["lba1"] << 8 | d["lba0"]) if go else \
+                (d["sector"] + 1) & 0xFFFF if sec_end else d["sector"]
+            left = d["count"] if go else left_dec if sec_end else d["left"]
+            d["drq"] = int(bool(go or (d["drq"] and not done)) and not i["reset"])
+            d["word"], d["sector"], d["left"], d["prev"] = word, sector, left, acc
+            for k, n in ((2, "count"), (3, "lba0"), (4, "lba1"), (5, "lba2"), (6, "drive")):
+                if s[k] and i["wr"]:
+                    d[n] = c
+        if not i["sel"]:
+            return {"dataOut": 0}
+        a = i["a"]
+        if a == 0:
+            v = d["disk"].get((d["sector"], d["word"]), 0)
+        elif a == 1:
+            v = 0
+        elif a == 7:
+            v = dup(0x50 | d["drq"] << 3)
+        else:
+            v = dup(d[{2: "count", 3: "lba0", 4: "lba1", 5: "lba2", 6: "drive"}[a]])
+        return {"dataOut": v}
+
+    z = {"sel": 0, "a": 0, "wr": 0, "rd": 0, "data": 0, "reset": 0}
+
+    def st_(kind="clock", **kw):
+        x = dict(z)
+        x.update(kw)
+        return (x, kind)
+
+    def reg(a, v):
+        return st_(sel=1, a=a, wr=1, data=v)
+
+    steps = [st_(reset=1), st_(sel=1, a=7)]
+    # gravar: 2 setores a partir do LBA 5 (comando 30h)
+    steps += [reg(2, 2), reg(3, 5), reg(4, 0), reg(5, 0), reg(6, 0xE0), reg(7, 0x30), st_(sel=1, a=7)]
+    for n in range(512):
+        steps.append(st_(sel=1, a=0, wr=1, data=Ri.getrandbits(16)))
+        steps.append(st_() if n % 64 else st_(sel=1, a=7))   # de vez em quando lê o status
+    steps.append(st_(sel=1, a=7))                              # DRQ desligado
+    # ler: 1 setor no LBA 6 (comando 21h); lê o status e registradores no meio
+    steps += [reg(2, 1), reg(3, 6), reg(7, 0x21)]
+    for n in range(256):
+        steps.append(st_(sel=1, a=0, rd=1))
+        if n % 50 == 7:
+            steps.append(st_("eval", sel=1, a=0, rd=1))        # leitura sem clock
+            steps.append(st_(sel=1, a=Ri.choice([2, 3, 4, 7])))
+        steps.append(st_())
+    steps.append(st_(sel=1, a=7))
+    # comando desconhecido (ECh) não liga o DRQ; acesso ao dado sem DRQ não avança
+    steps += [reg(7, 0xEC), st_(sel=1, a=7), st_(sel=1, a=0, rd=1), st_(), st_(sel=1, a=0)]
+    # ler de novo o LBA 5: 3 palavras, depois reset no meio do comando
+    steps += [reg(3, 5), reg(7, 0x20)]
+    for _ in range(3):
+        steps += [st_(sel=1, a=0, rd=1), st_(sel=1, a=0, rd=1), st_()]
+    steps += [st_(sel=1, a=0), st_(reset=1), st_(sel=1, a=7)]
+    # registradores com valores aleatórios
+    for _ in range(20):
+        steps.append(st_(Ri.choice(["clock", "eval"]), sel=Ri.randint(0, 1), a=Ri.randint(1, 7),
+                         wr=int(Ri.random() < 0.5), data=Ri.getrandbits(16) & 0xFF4E))
+    clocked_test("IDE", [("sel", 1), ("a", 3), ("wr", 1), ("rd", 1), ("data", 16), ("reset", 1)],
+                 [("dataOut", 16)], steps, m)
+
+
 if __name__ == "__main__":
     t_roms()
     t_control()
@@ -760,4 +849,5 @@ if __name__ == "__main__":
     t_dadj()
     t_alu()
     t_layer3()
+    t_ide()
     print("testes gerados em hdl/")

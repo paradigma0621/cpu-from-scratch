@@ -2,7 +2,12 @@
 """Monta um programa e roda o Computer8086 (HDL traduzido) no Verilator ou no iverilog.
 
 Uso: roda.py programa.S [--ciclos N] [--digita "texto"] [--intervalo N] [--inicio N] [--sim S]
+                         [--disco arquivo.img] [--teclado]
   --digita    texto enviado pela serial ("\\r" = Enter), um byte a cada --intervalo clocks
+  --teclado   depois do --digita, o teclado do terminal vai para a serial (só no
+              Verilator); simula sem limite de ciclos se --ciclos não for dado;
+              Ctrl+] encerra
+  --disco     imagem do disco IDE (até 2 MB); o que o programa grava vai para o arquivo
   --sim       verilator (padrão, ~1000x mais rápido) ou iverilog
 A saída serial do computador aparece no terminal.
 """
@@ -16,6 +21,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OSS = os.path.abspath(os.path.join(ROOT, "..", "..", "..", "oss-cad-suite-linux-x64-20261112", "oss-cad-suite", "bin"))
 B = os.path.join(ROOT, "build", "computador")
 TB = os.path.join(ROOT, "sim", "tb_computer.v")
+TECLADO = os.path.join(ROOT, "sim", "teclado.cpp")
 
 
 def compila_iverilog(fontes):
@@ -57,12 +63,25 @@ def compila_verilator(fontes):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("prog")
-    ap.add_argument("--ciclos", type=int, default=70000)
+    ap.add_argument("--ciclos", type=int)
     ap.add_argument("--digita", default="")
     ap.add_argument("--intervalo", type=int, default=4000)
     ap.add_argument("--inicio", type=int, default=20000)
     ap.add_argument("--sim", choices=("verilator", "iverilog"), default="verilator")
+    ap.add_argument("--disco")
+    ap.add_argument("--teclado", action="store_true")
     a = ap.parse_args()
+    if a.teclado and a.sim != "verilator":
+        sys.exit("--teclado só funciona com o Verilator")
+    if a.ciclos is None:
+        a.ciclos = 0 if a.teclado else 70000
+    extra = []
+    if a.disco:
+        if not os.path.isfile(a.disco):
+            sys.exit("disco não encontrado: %s" % a.disco)
+        if os.path.getsize(a.disco) > 2 * 1024 * 1024:
+            sys.exit("disco maior que 2 MB (o limite do sim/prims/Disk.v): %s" % a.disco)
+        extra.append("+disco=" + os.path.abspath(a.disco))
     print("[1/3] montando %s..." % a.prog, flush=True)
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "monta.py"), a.prog], check=True,
                    stdout=subprocess.DEVNULL)
@@ -73,14 +92,21 @@ def main():
     os.makedirs(B, exist_ok=True)
     deps = [l.strip() for l in open(os.path.join(ROOT, "build", "gen", "deps", "Computer8086.txt"))
             if l.strip()]
-    cmd = (compila_verilator if a.sim == "verilator" else compila_iverilog)(deps + [TB])
+    if a.sim == "verilator":
+        cmd = compila_verilator(deps + [TB, TECLADO])
+    else:
+        cmd = compila_iverilog(deps + [TB])
     rx = os.path.join(B, "rx.bin")
     open(rx, "wb").write(a.digita.encode().decode("unicode_escape").encode("latin-1"))
-    print("[3/3] simulando %d clocks porta a porta%s;"
-          " a saída da serial aparece abaixo:\n"
-          % (a.ciclos, " (leva alguns minutos)" if a.sim == "iverilog" else ""), flush=True)
+    quanto = "%d clocks" % a.ciclos if a.ciclos else "sem limite de clocks"
+    print("[3/3] simulando %s porta a porta%s;"
+          " a saída da serial aparece abaixo%s:\n"
+          % (quanto, " (leva alguns minutos)" if a.sim == "iverilog" else "",
+             " (o teclado vai para a serial; Ctrl+] encerra)" if a.teclado else ""), flush=True)
+    if a.teclado:
+        extra.append("+teclado")
     subprocess.run(cmd + ["+rom=" + rom, "+cycles=%d" % a.ciclos, "+rx=" + rx,
-                          "+rxgap=%d" % a.intervalo, "+rxstart=%d" % a.inicio])
+                          "+rxgap=%d" % a.intervalo, "+rxstart=%d" % a.inicio] + extra)
 
 
 if __name__ == "__main__":

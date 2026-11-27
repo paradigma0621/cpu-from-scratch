@@ -2,7 +2,7 @@
 load IODecoder.hdl,
 output-file IODecoder.out,
 compare-to IODecoder.cmp,
-output-list port%X1.4.1 pic%B1.1.1 pit%B1.1.1 uart%B1.1.1;
+output-list port%X1.4.1 pic%B1.1.1 pit%B1.1.1 uart%B1.1.1 ide%B1.1.1;
 
 set port %X20, eval, output;
 set port %X21, eval, output;
@@ -41,3 +41,12 @@ set port %X6354, eval, output;
 set port %XBF09, eval, output;
 set port %X2F9E, eval, output;
 set port %XD4CE, eval, output;
+set port %X1F0, eval, output;
+set port %X1F3, eval, output;
+set port %X1F7, eval, output;
+set port %X1EF, eval, output;
+set port %X1F8, eval, output;
+set port %X3F0, eval, output;
+set port %X5F0, eval, output;
+set port %X1E0, eval, output;
+set port %X9F0, eval, output;

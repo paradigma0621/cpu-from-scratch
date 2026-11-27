@@ -27,12 +27,14 @@ digraph h {
   Computer8086 [fillcolor="#e4dfec"];
   Computer8086 -> AddressLatch;
   Computer8086 -> CPU8086;
+  Computer8086 -> IDE;
   Computer8086 -> IODecoder;
   Computer8086 -> Memory8086;
   Computer8086 -> PIC8259;
   Computer8086 -> PIT8253;
   Computer8086 -> UART8250;
   DecimalAdjust [fillcolor="#fde9d9"];
+  Disk [fillcolor="#e4dfec"];
   DispatchROM [fillcolor="#ddebf7"];
   EU [fillcolor="#ddebf7"];
   EU -> ALU8086;
@@ -51,6 +53,9 @@ digraph h {
   EU -> UcodeROM;
   FlagsReg [fillcolor="#e2efda"];
   GroupDecodeROM [fillcolor="#ddebf7"];
+  IDE [fillcolor="#e4dfec"];
+  IDE -> Disk;
+  IDE -> Register8 [label="x7", fontsize=9];
   IODecoder [fillcolor="#e4dfec"];
   InstrDecode [fillcolor="#ddebf7"];
   InstrDecode -> DispatchROM;

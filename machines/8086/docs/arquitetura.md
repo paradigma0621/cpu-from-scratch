@@ -16,7 +16,7 @@ built-ins do curso.
 | 2 aritmética | Adder16C, ALU8086, Shifter8086, DecimalAdjust, AddressAdder, JccEval, Mod6Inc |
 | 3 memória | RegisterW, Register8, RegFile8086, RegRead8086, SegRegs, FlagsReg, PrefetchQueue, LoopCounter |
 | 4 CPU | BIU (BusArbiter, BusCycle), EU (LoaderRegs, LoaderLogic, InstrDecode, MicroPC, MicroNext, RegSelect), UcodeROM, DispatchROM, TranslationROM, GroupDecodeROM, CPU8086 |
-| 5 computador | AddressLatch, Memory8086, IODecoder, PIC8259, PIT8253, UART8250, Computer8086 |
+| 5 computador | AddressLatch, Memory8086, IODecoder, PIC8259, PIT8253, UART8250, IDE, Disk, Computer8086 |
 
 ## CPU8086 = BIU + EU
 
@@ -75,6 +75,19 @@ BusArbiter, RegRead8086). Pelo mesmo motivo:
 | porta 20h–21h | PIC8259: IRQ0 = temporizador (INT 8), IRQ4 = serial (INT 0Ch); 21h = máscara, 20h = EOI |
 | porta 40h–43h | PIT8253: escrever N em 40h (byte baixo, alto) → IRQ0 a cada N clocks |
 | porta 3F8h–3FFh | UART8250 (COM1): 3F8h dado, 3F9h IER, 3FDh LSR |
+| porta 1F0h–1F7h | IDE (disco): 1F0h dado de 16 bits, 1F2h quantos setores, 1F3h–1F5h LBA, 1F7h comando (20h ler, 30h gravar) / status |
+
+Os periféricos de 8 bits põem o byte lido nas duas metades do barramento; o IDE
+entrega 16 bits na porta de dado (`IN AX,DX`). As saídas de leitura são
+juntadas por OU, então cada periférico só responde quando é o selecionado.
+
+O disco é como o RAM16K: a controladora (`IDE.hdl`) é feita de portas, e a
+mídia (`Disk`) é um primitivo. No Verilog, `sim/prims/Disk.v` lê a imagem de
+`+disco=<arquivo.img>` (até 2 MB) e grava cada palavra de volta no arquivo. No
+simulador oficial, `hdl/Disk.hdl` é um RAM16K (64 setores), só para os testes.
+O disco nunca fica ocupado (BSY = 0), mas os programas devem testar BSY e DRQ
+como num disco real: assim a mesma ROM roda no QEMU (`-M isapc`), cujo IDE
+fica nas mesmas portas.
 
 Como o RAM16K grava palavras inteiras, a escrita de um byte combina o byte novo
 com o byte vizinho já guardado (leitura-modificação-escrita).
@@ -86,4 +99,5 @@ com o byte vizinho já guardado (leitura-modificação-escrita).
 - Não modelados: HOLD/HLDA, o pino TEST (WAIT não espera), o modo máximo
   (S0–S2, QS como pinos do 8288), LOCK.
 - Os periféricos são versões simplificadas: sem programação por ICW, sem divisor
-  de baud rate, só o canal 0 do 8253.
+  de baud rate, só o canal 0 do 8253. O IDE só tem os comandos 20h/30h, LBA
+  de 16 bits e um drive.

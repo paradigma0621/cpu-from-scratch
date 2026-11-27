@@ -1,0 +1,103 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Controladora de disco, um subconjunto do IDE/ATA (o disco "C:" do PC AT),
+ * nas portas 1F0h-1F7h. Só endereçamento LBA e transferência por E/S (PIO).
+ *   a=0  1F0h  dado (16 bits): cada leitura/escrita passa uma palavra do setor
+ *   a=1  1F1h  erro (lê sempre 0)
+ *   a=2  1F2h  quantos setores (0 = 256)
+ *   a=3  1F3h  LBA bits 0-7          a=4  1F4h  LBA bits 8-15
+ *   a=5  1F5h  LBA bits 16-23 (guardado, mas o disco só usa LBA 0-65535)
+ *   a=6  1F6h  drive/cabeça (guardado, não usado)
+ *   a=7  1F7h  escrita: comando  20h/21h = ler setores, 30h/31h = gravar setores
+ *              leitura: status  bit 6 DRDY = 1, bit 4 DSC = 1, bit 3 DRQ;
+ *              BSY (bit 7) e ERR (bit 0) são sempre 0: o disco nunca está ocupado
+ * Um comando carrega o ponteiro (setor = LBA, palavra 0) e liga o DRQ. Ao fim
+ * de cada acesso à porta de dado com DRQ ligado (borda de descida de rd/wr),
+ * o ponteiro avança uma palavra; depois da palavra 255, vai ao setor seguinte e
+ * desconta um da contagem. Quando a contagem chega a 0, o DRQ desliga.
+ * Os registradores de 8 bits aparecem nas duas metades de dataOut (como os
+ * outros periféricos); a porta de dado usa os 16 bits.
+ *   sel  esta controladora é a acessada    a[3]  bits 2..0 da porta
+ *   wr/rd  escrita/leitura                  data  o que a CPU escreve (16 bits)
+ */
+CHIP IDE {
+    IN sel, a[3], wr, rd, data[16], reset;
+    OUT dataOut[16];
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    DMux8Way(in=sel, sel=a, a=s0, b=s1, c=s2, d=s3, e=s4, f=s5, g=s6, h=s7);
+
+    // ---- registradores escritos pela CPU ----
+    And(a=s2, b=wr, out=w2);
+    And(a=s3, b=wr, out=w3);
+    And(a=s4, b=wr, out=w4);
+    And(a=s5, b=wr, out=w5);
+    And(a=s6, b=wr, out=w6);
+    Register8(in=data[0..7], load=w2, out=count);
+    Register8(in=data[0..7], load=w3, out=lba0);
+    Register8(in=data[0..7], load=w4, out=lba1);
+    Register8(in=data[0..7], load=w5, out=lba2);
+    Register8(in=data[0..7], load=w6, out=drive);
+
+    // ---- comando: 20h, 21h, 30h ou 31h (0011 000x / 0010 000x) ----
+    And(a=s7, b=wr, out=w7);
+    Or8Way(in[0]=data[7], in[1]=data[6], in[2]=data[3], in[3]=data[2], in[4]=data[1],
+           in[5..7]=false, out=cmdOther);
+    Not(in=cmdOther, out=cmdZeros);
+    And(a=cmdZeros, b=data[5], out=cmdRW);
+    And(a=w7, b=cmdRW, out=go);
+
+    // ---- fim de um acesso à porta de dado (borda de descida) ----
+    Or(a=rd, b=wr, out=rdwr);
+    And(a=s0, b=rdwr, out=acc);
+    DFF(in=acc, out=accPrev);
+    Not(in=acc, out=nacc);
+    And(a=accPrev, b=nacc, out=accEnd);
+    And(a=accEnd, b=drq, out=step);
+
+    // ---- palavra dentro do setor (0-255) ----
+    Inc16(in[0..7]=word, out[0..7]=wordInc);
+    Mux16(a[0..7]=wordInc, b=false, sel=go, out[0..7]=wordN);
+    Or(a=go, b=step, out=wordL);
+    Register8(in=wordN, load=wordL, out=word);
+    Not16(in[0..7]=word, out[0..7]=nword);
+    Or8Way(in=nword, out=wordNot255);
+    Not(in=wordNot255, out=word255);
+    And(a=step, b=word255, out=secEnd);
+
+    // ---- setor atual ----
+    Inc16(in=sector, out=sectorInc);
+    Mux16(a=sectorInc, b[0..7]=lba0, b[8..15]=lba1, sel=go, out=sectorN);
+    Or(a=go, b=secEnd, out=secL);
+    Register(in=sectorN, load=secL, out=sector);
+
+    // ---- setores que faltam ----
+    Add16(a[0..7]=left, a[8..15]=false, b=true, out[0..7]=leftDec);
+    Mux16(a[0..7]=leftDec, b[0..7]=count, sel=go, out[0..7]=leftN);
+    Register8(in=leftN, load=secL, out=left);
+    Or8Way(in=leftDec, out=leftDecNZ);
+    Not(in=leftDecNZ, out=leftDecZero);
+    And(a=secEnd, b=leftDecZero, out=done);
+
+    // ---- DRQ: há dado para transferir ----
+    Not(in=done, out=ndone);
+    And(a=drq, b=ndone, out=drqKeep);
+    Or(a=go, b=drqKeep, out=drq1);
+    And(a=drq1, b=nreset, out=drqN);
+    DFF(in=drqN, out=drq);
+
+    // ---- o disco ----
+    And(a=s0, b=wr, out=wr0);
+    And(a=wr0, b=drq, out=diskLoad);
+    Disk(sector=sector, word=word, in=data, load=diskLoad, out=diskOut);
+
+    // ---- leitura ----
+    Mux8Way16(a=diskOut, b=false,
+              c[0..7]=count, c[8..15]=count, d[0..7]=lba0, d[8..15]=lba0,
+              e[0..7]=lba1, e[8..15]=lba1, f[0..7]=lba2, f[8..15]=lba2,
+              g[0..7]=drive, g[8..15]=drive,
+              h[3]=drq, h[4]=true, h[6]=true, h[11]=drq, h[12]=true, h[14]=true,
+              sel=a, out=regOut);
+    Mux16(a=false, b=regOut, sel=sel, out=dataOut);
+}

@@ -8,7 +8,7 @@ A CPU reproduz a estrutura interna do 8086: BIU com fila de pré-busca de 6 byte
 e EU **microprogramada**, com loader, Group Decode ROM, Translation ROM, ROM de
 microcódigo, tmpA/tmpB/tmpC, sub-rotina de um nível e a operação X que serve as
 oito operações da ALU. O computador tem RAM, ROM, temporizador, controlador de
-interrupções e porta serial.
+interrupções, porta serial e disco IDE.
 
 ![hierarquia](docs/hierarquia.png)
 
@@ -23,7 +23,8 @@ interrupções e porta serial.
 - [x] HDL traduzido para Verilog e simulado no iverilog (reaproveita o
       `hdl2v.py` do Hack)
 - [x] Computador inteiro roda um monitor com serial, temporizador e interrupções
-- [x] Circuito no Logisim Evolution
+- [x] Disco IDE: lê e grava uma imagem `.img`; a mesma ROM roda no QEMU
+- [x] Circuito no Logisim Evolution, com o disco IDE
 - [ ] FPGA (Tang Nano 9K): memória na PSRAM e ROM de microcódigo na BSRAM
 
 ## Arquitetura
@@ -34,7 +35,8 @@ interrupções e porta serial.
 - **Barramento**: ciclos T1–T4 com Tw, pinos do modo mínimo, mas com `ad` (saída)
   e `dataIn` (entrada) separados, porque a HDL não tem pinos bidirecionais.
 - **Computador**: AddressLatch, Memory8086 (RAM + ROM de 64 KB em F000:0000),
-  IODecoder, PIC 8259, PIT 8253 e UART 8250.
+  IODecoder, PIC 8259, PIT 8253, UART 8250 e um disco IDE (subconjunto do ATA,
+  com a imagem do disco num arquivo).
 
 Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 [`docs/microcodigo.md`](docs/microcodigo.md).
@@ -45,7 +47,7 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 |---|---|
 | `hdl/` | os chips (`.hdl`) e seus testes (`.tst`/`.cmp`), como nos projetos do curso |
 | `microcodigo/` | `8086.uasm` (o microcódigo), `8086.lst` (listagem montada) e `ucode.json` |
-| `sw/` | programas para a ROM (`monitor.S`, `ola.S`, `olamundo.c`); `sw/c/` tem o `crt0`, o script de linker e o `hw.h` dos programas em C |
+| `sw/` | programas para a ROM (`monitor.S`, `ola.S`, `olamundo.c`, `disco.S`, `bios.S`); `sw/c/` tem o `crt0`, o script de linker e o `hw.h` dos programas em C; `sw/dos/` tem programas `.COM` para o DOS (`hello.S`) |
 | `tools/` | scripts Python (tabela abaixo) |
 | `testes/` | `gera_testes.py` (modelos de referência que geram os `.tst`/`.cmp`) e `sst/` (amostra da SingleStepTests) |
 | `sim/` | bancos de teste Verilog e primitivos (RAM16K, ROM32K, Nand, DFF) |
@@ -61,9 +63,12 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 | `tools/sst.py` | roda a suíte SingleStepTests contra a CPU |
 | `tools/baixa_sst.py` | baixa a amostra da SingleStepTests para `testes/sst/` |
 | `tools/monta.py` | monta (`.S`, GNU as) ou compila (`.c`, gcc-ia16) um programa 8086 e gera a imagem da ROM `.bin` |
+| `tools/hdl_circ.py` | gera circuitos do `.circ` a partir dos `.hdl` (usado no `IDE` e no `Disk`) |
+| `tools/disco_logisim.py` | imagem de disco `.img` → `.logisim.hex`, para carregar no `Disk` do Logisim |
 | `tools/rom_circ.py` | leva as ROMs de microcódigo do HDL para o `logisim/computador8086.circ` (`--verifica` confere no Logisim) |
 | `tools/rom_tst.py` | converte um `.bin` em comandos `set ROM32K[i]` dentro de um `.tst` |
-| `tools/roda.py` | roda o computador inteiro com um programa (Verilator; `--sim iverilog` opcional) |
+| `tools/roda.py` | roda o computador inteiro com um programa (Verilator; `--sim iverilog` opcional; `--teclado` liga o teclado do terminal) |
+| `tools/com.py` | monta um programa para o DOS (`.COM`, origem 100h) e copia para a imagem do disco |
 | `tools/diagrama.py` | desenha `docs/hierarquia.png` a partir dos `.hdl` |
 
 ## Decisões de projeto

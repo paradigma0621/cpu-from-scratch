@@ -4,11 +4,12 @@
  *   pic   20h-21h   controlador de interrupções 8259
  *   pit   40h-43h   temporizador 8253
  *   uart  3F8h-3FFh porta serial COM1 (8250)
+ *   ide   1F0h-1F7h controladora de disco IDE
  * port = endereço da porta (A15..A0).
  */
 CHIP IODecoder {
     IN port[16];
-    OUT pic, pit, uart;
+    OUT pic, pit, uart, ide;
 
     PARTS:
     // bits 15..10 são zero nas três faixas
@@ -34,4 +35,13 @@ CHIP IODecoder {
     And(a=u54, b=port[3], out=u543);
     And(a=u9876, b=u543, out=uM);
     And(a=uM, b=hiZero, out=uart);
+    // 1F0h-1F7h: 0000 0001 1111 0xxx
+    And(a=port[8], b=port[7], out=i87);
+    And(a=port[6], b=port[5], out=i65);
+    And(a=i87, b=i65, out=i8765);
+    And(a=i8765, b=port[4], out=i84);
+    Or(a=port[9], b=port[3], out=i93);
+    Not(in=i93, out=ni93);
+    And(a=i84, b=ni93, out=iM);
+    And(a=iM, b=hiZero, out=ide);
 }

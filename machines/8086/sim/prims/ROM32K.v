@@ -12,7 +12,7 @@ module n2t_ROM32K #(
 );
     reg [7:0] mem [0:65535];
     integer i, fd, n;
-    reg [1023:0] f;
+    reg [4095:0] f;     // nome do arquivo: até 512 caracteres
     initial begin
         for (i = 0; i < 65536; i = i + 1) mem[i] = 8'd0;
         f = 0;
