@@ -45,7 +45,7 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 |---|---|
 | `hdl/` | os chips (`.hdl`) e seus testes (`.tst`/`.cmp`), como nos projetos do curso |
 | `microcodigo/` | `8086.uasm` (o microcódigo), `8086.lst` (listagem montada) e `ucode.json` |
-| `sw/` | programas para a ROM (`monitor.S`, `ola.S`) |
+| `sw/` | programas para a ROM (`monitor.S`, `ola.S`, `olamundo.c`); `sw/c/` tem o `crt0`, o script de linker e o `hw.h` dos programas em C |
 | `tools/` | scripts Python (tabela abaixo) |
 | `testes/` | `gera_testes.py` (modelos de referência que geram os `.tst`/`.cmp`) e `sst/` (amostra da SingleStepTests) |
 | `sim/` | bancos de teste Verilog e primitivos (RAM16K, ROM32K, Nand, DFF) |
@@ -60,8 +60,10 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 | `tools/testa.py` | roda os `.tst` no simulador oficial e no iverilog |
 | `tools/sst.py` | roda a suíte SingleStepTests contra a CPU |
 | `tools/baixa_sst.py` | baixa a amostra da SingleStepTests para `testes/sst/` |
-| `tools/monta.py` | monta um programa 8086 (GNU as) e gera a ROM `.hack` |
-| `tools/roda.py` | roda o computador inteiro com um programa (iverilog) |
+| `tools/monta.py` | monta (`.S`, GNU as) ou compila (`.c`, gcc-ia16) um programa 8086 e gera a imagem da ROM `.bin` |
+| `tools/rom_circ.py` | leva as ROMs de microcódigo do HDL para o `logisim/computador8086.circ` (`--verifica` confere no Logisim) |
+| `tools/rom_tst.py` | converte um `.bin` em comandos `set ROM32K[i]` dentro de um `.tst` |
+| `tools/roda.py` | roda o computador inteiro com um programa (Verilator; `--sim iverilog` opcional) |
 | `tools/diagrama.py` | desenha `docs/hierarquia.png` a partir dos `.hdl` |
 
 ## Decisões de projeto

@@ -12,7 +12,8 @@
  *   reset              reinicia (a CPU começa em FFFF:0000, dentro da ROM)
  *   rxData/rxStrobe    byte recebido pela serial (o teclado do terminal)
  *   txData/txStrobe    byte enviado pela serial (o que aparece no terminal)
- * O programa da ROM é carregado no ROM32K (comando "ROM32K load" nos testes).
+ * O programa da ROM (sw/*.bin) entra no ROM32K por comandos "set ROM32K[i]"
+ * no .tst (gerados por tools/rom_tst.py) ou por +rom=<arquivo.bin> no Verilog.
  */
 CHIP Computer8086 {
     IN reset, rxData[8], rxStrobe;

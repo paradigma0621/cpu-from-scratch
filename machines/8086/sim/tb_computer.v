@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 // Banco de testes do Computer8086 inteiro.
-//   +rom=<arquivo.hack>   programa da ROM (F0000-FFFFF)
+//   +rom=<arquivo.bin>    imagem de 64 KB da ROM (F0000-FFFFF), de tools/monta.py
 //   +cycles=N             quantos clocks simular
 //   +rx=<arquivo>         bytes "digitados" na serial, um a cada +rxgap clocks,
 //                         começando após +rxstart clocks
@@ -47,6 +47,6 @@ module tb;
             end
         end
         $display("");
-        $finish;
+        $finish(0);
     end
 endmodule

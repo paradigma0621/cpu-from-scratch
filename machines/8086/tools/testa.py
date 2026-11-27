@@ -74,7 +74,7 @@ def main():
                                        f.lower() in os.path.basename(t).lower() for f in filt)]
     if veri:
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gera_verilog.py")], check=True)
-    # "ROM32K load" é do simulador oficial; no iverilog o computador roda com tools/roda.py
+    # o tst2v não traduz "set ROM32K[i]"; no Verilog o computador roda com tools/roda.py
     SO_JAVA = {"ComputerOla"}
     jobs = []
     for t in tsts:

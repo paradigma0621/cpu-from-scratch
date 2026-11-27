@@ -451,7 +451,12 @@ pop_rm:     IND -> TMPB, word                     ; guarda o EA
             OPR -> R, word
             wrrm, word, rni
 .dispatch FF/6 FF/7 FE/6 FE/7  push_rm
-push_rm:    rdrm, word, R -> OPR, jmp push_rni
+push_rm:    rdrm, word                            ; memória: lê o operando (IND = EA)
+            SP -> IND, word
+            ind-, word
+            IND -> SP, word
+            R -> OPR, word                        ; depois de SP: PUSH SP empilha o SP já decrementado
+            wr SS, word, rni
 .dispatch 9C  pushf
 pushf:      FLAGS -> OPR, word, jmp push_rni
 .dispatch 9D  popf
