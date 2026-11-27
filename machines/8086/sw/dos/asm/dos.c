@@ -1,10 +1,12 @@
 /* =============================================================================
  *  ASM.COM: o assembler rodando no DOS 2.0.
  *
- *    A>asm fonte.asm [saida.com]
+ *    A>asm fonte.asm [saida.com] [/m]
  *
  *  Lê o fonte inteiro para a memória, monta (asm.c) e grava o .COM. Sem o
- *  segundo nome, a saída é o nome do fonte com extensão .COM. As mensagens vão
+ *  segundo nome, a saída é o nome do fonte com extensão .COM. Com /m, grava
+ *  também o mapa para o debugger (nome da saída com .MAP; o formato está em
+ *  sw/dbg/mapa.c, que gera o arquivo). As mensagens vão
  *  para a saída padrão (handle 1), então "asm x.asm > erros.txt" funciona.
  *  O código de saída (ERRORLEVEL) é 0 se montou, 1 se houve erro e 2 se não
  *  conseguiu ler ou gravar os arquivos.
@@ -13,6 +15,7 @@
  *  40h gravar, 41h apagar.
  * ============================================================================= */
 #include "asm.h"
+#include "../../dbg/mapa.h"
 
 #define MAXFONTE 24576u            /* bytes do fonte (o .COM é um segmento só) */
 
@@ -20,6 +23,9 @@ static char fonte[MAXFONTE];
 static unsigned char buf[512];     /* saída, gravada em blocos */
 static unsigned nbuf;
 static int hsaida = -1, falhou;
+static char mbuf[256];            /* o .MAP, também em blocos */
+static unsigned nmbuf;
+static int hmapa = -1;
 
 /* o gcc pode gerar chamadas a estas duas mesmo sem biblioteca C */
 void *memset(void *d, int c, unsigned n)
@@ -114,6 +120,22 @@ void asm_byte(int b)
         descarrega();
 }
 
+static void descarrega_mapa(void)
+{
+    if (nmbuf && hmapa >= 0 && dos_grava(hmapa, mbuf, nmbuf))
+        falhou = 1;
+    nmbuf = 0;
+}
+
+static void escreve_mapa(const char *s)
+{
+    while (*s) {
+        mbuf[nmbuf++] = *s++;
+        if (nmbuf == sizeof mbuf)
+            descarrega_mapa();
+    }
+}
+
 static void msg_num(unsigned n)
 {
     char b[6];
@@ -136,8 +158,8 @@ static void palavra(const char **s, char *d)
     d[n] = 0;
 }
 
-/* troca (ou põe) a extensão de nome por .COM */
-static void nome_com(const char *nome, char *d)
+/* troca (ou põe) a extensão de nome por ext (3 letras) */
+static void nome_ext(const char *nome, const char *ext, char *d)
 {
     int i, ponto = -1;
     for (i = 0; nome[i] && i < 59; i++) {
@@ -146,7 +168,7 @@ static void nome_com(const char *nome, char *d)
         if (nome[i] == '\\' || nome[i] == ':') ponto = -1;
     }
     if (ponto >= 0) i = ponto;
-    d[i++] = '.'; d[i++] = 'C'; d[i++] = 'O'; d[i++] = 'M'; d[i] = 0;
+    d[i++] = '.'; d[i++] = ext[0]; d[i++] = ext[1]; d[i++] = ext[2]; d[i] = 0;
 }
 
 static int mesmo_nome(const char *a, const char *b)
@@ -162,25 +184,41 @@ static int mesmo_nome(const char *a, const char *b)
 int main(void)
 {
     /* a linha de comando fica no PSP (DS:0080h = tamanho, 0081h = texto) */
-    char cmd[128], entrada[64], saida[64];
+    char cmd[128], entrada[64], saida[64], mapa[64], w[64];
     const unsigned char *psp = (const unsigned char *)0x80;
     const char *s = cmd;
     unsigned i, n, tam;
-    int h, erros, lidos;
+    int h, erros, lidos, com_mapa = 0;
 
     n = psp[0];
     for (i = 0; i < n && i < sizeof cmd - 1; i++)
         cmd[i] = (char)psp[1 + i];
     cmd[i] = 0;
-    palavra(&s, entrada);
-    palavra(&s, saida);
+    entrada[0] = saida[0] = 0;
+    for (;;) {                                    /* nomes e a opção /m */
+        palavra(&s, w);
+        if (!w[0])
+            break;
+        if ((w[0] == '/' || w[0] == '-') && (w[1] == 'm' || w[1] == 'M') && !w[2])
+            com_mapa = 1;
+        else if (!entrada[0])
+            for (i = 0; (entrada[i] = w[i]) != 0; i++) ;
+        else if (!saida[0])
+            for (i = 0; (saida[i] = w[i]) != 0; i++) ;
+        else {
+            asm_msg("parametros demais\r\n");
+            return 2;
+        }
+    }
     if (!entrada[0]) {
         asm_msg("ASM: assembler 8086 (sintaxe NASM) para .COM\r\n"
-                "uso: ASM fonte.asm [saida.com]\r\n");
+                "uso: ASM fonte.asm [saida.com] [/m]\r\n"
+                "     /m  grava tambem o mapa (.MAP) para o debugger\r\n");
         return 2;
     }
     if (!saida[0])
-        nome_com(entrada, saida);
+        nome_ext(entrada, "COM", saida);
+    nome_ext(saida, "MAP", mapa);
     if (mesmo_nome(entrada, saida)) {
         asm_msg("a saida teria o mesmo nome do fonte\r\n");
         return 2;
@@ -215,11 +253,29 @@ int main(void)
         asm_msg("\r\n");
         return 2;
     }
+    if (com_mapa) {
+        hmapa = dos_cria(mapa);
+        if (hmapa < 0) {
+            dos_fecha(hsaida);
+            dos_apaga(saida);
+            asm_msg("nao consegui criar ");
+            asm_msg(mapa);
+            asm_msg("\r\n");
+            return 2;
+        }
+        mapa_liga(escreve_mapa, entrada);
+    }
     erros = asm_monta(fonte, (unsigned)lidos, &tam);
     descarrega();
     dos_fecha(hsaida);
+    if (com_mapa) {
+        descarrega_mapa();
+        dos_fecha(hmapa);
+    }
     if (erros || falhou) {
         dos_apaga(saida);
+        if (com_mapa)
+            dos_apaga(mapa);
         if (falhou) {
             asm_msg("erro ao gravar (disco cheio?)\r\n");
             return 2;
@@ -232,5 +288,9 @@ int main(void)
     asm_msg(": ");
     msg_num(tam);
     asm_msg(" bytes\r\n");
+    if (com_mapa) {
+        asm_msg(mapa);
+        asm_msg(": mapa para o debugger\r\n");
+    }
     return 0;
 }

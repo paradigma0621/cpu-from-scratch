@@ -29,6 +29,7 @@ import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 ASM = os.path.join(ROOT, "sw", "dos", "asm")
+MAPA_C = os.path.join(ROOT, "sw", "dbg", "mapa.c")   # o gerador do .MAP (o ASM usa)
 B = os.path.join(ROOT, "build", "asm")
 HOST = os.path.join(B, "asmhost")
 BASE_IMG = os.path.join(ROOT, "misc", "DOS-2.0-Boot.img")
@@ -45,7 +46,7 @@ def roda(cmd, **kw):
 def compila_host():
     os.makedirs(B, exist_ok=True)
     r = roda(["gcc", "-std=c99", "-O1", "-Wall", "-Wextra", "-o", HOST,
-              os.path.join(ASM, "asm.c"), os.path.join(ASM, "host.c")])
+              os.path.join(ASM, "asm.c"), os.path.join(ASM, "host.c"), MAPA_C])
     if r.returncode:
         sys.exit(r.stderr)
 
@@ -239,7 +240,7 @@ def prepara_imagem(fontes):
         roda(["mdel", "-i", img, "::" + f])
     asm_com = os.path.join(B, "ASM.COM")
     roda([sys.executable, os.path.join(ROOT, "tools", "com.py"), os.path.join(ASM, "asm.c"),
-          os.path.join(ASM, "dos.c"), "--saida", asm_com, "--disco", img], check=True)
+          os.path.join(ASM, "dos.c"), MAPA_C, "--saida", asm_com, "--disco", img], check=True)
     for src in fontes:
         dados = open(src, "rb").read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
         tmp = os.path.join(B, nome83(src)[0])

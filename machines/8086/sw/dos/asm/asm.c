@@ -61,6 +61,9 @@ struct simb {
 static struct simb simb[MAXSIMB];
 static int nsimb;
 
+void (*asm_ao_simbolo)(const char *nome, unsigned valor, int constante);
+void (*asm_ao_linha)(unsigned linha, unsigned endereco);
+
 /* ---- texto ------------------------------------------------------------------- */
 static int igual(const char *a, const char *b)
 {
@@ -160,7 +163,7 @@ static struct simb *acha(const char *n)
     return 0;
 }
 
-static void define(const char *n, long v)
+static void define(const char *n, long v, int constante)
 {
     struct simb *s = acha(n);
     if (!s) {
@@ -185,6 +188,8 @@ static void define(const char *n, long v)
         mudou = 1;
     s->val = (u16)v;
     s->def = (u8)passada;
+    if (final && asm_ao_simbolo)
+        asm_ao_simbolo(s->nome, s->val, constante);
 }
 
 static long valor_simb(const char *n)
@@ -1280,7 +1285,7 @@ static void linha_fonte(void)
                     erro("texto sobrando no fim da linha");
                 if (indef && final)
                     return;                               /* o erro já saiu */
-                define(nome, v);
+                define(nome, v, 1);
                 return;
             }
             if (id[0] != '.') {
@@ -1289,7 +1294,7 @@ static void linha_fonte(void)
                     global[i] = nome[i];
                 global[i] = 0;
             }
-            define(nome, pc0);
+            define(nome, pc0, 0);
         } else
             p = q;                                        /* é instrução: volta */
     }
@@ -1319,7 +1324,13 @@ static void roda_passada(void)
             i++;
         }
         lb[n] = 0;
-        linha_fonte();
+        {
+            unsigned antes = nsaida;
+            u16 ini = pc;
+            linha_fonte();
+            if (final && asm_ao_linha && nsaida != antes)
+                asm_ao_linha(linha, ini);
+        }
         if (longa) {
             lerro = 0;
             erro("linha longa demais (maximo 255 caracteres)");

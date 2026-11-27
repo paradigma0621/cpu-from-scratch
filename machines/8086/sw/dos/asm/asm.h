@@ -13,4 +13,9 @@ int asm_monta(const char *fonte, unsigned len, unsigned *tam);
 void asm_msg(const char *s);   /* escreve uma mensagem (sem quebra de linha) */
 void asm_byte(int b);          /* um byte do programa montado */
 
+/* Ganchos opcionais, chamados só na última passada (nulos se ninguém instalar).
+ * O gerador do .MAP (sw/dbg/mapa.c) usa os dois. */
+extern void (*asm_ao_simbolo)(const char *nome, unsigned valor, int constante);
+extern void (*asm_ao_linha)(unsigned linha, unsigned endereco);   /* a linha gerou bytes */
+
 #endif

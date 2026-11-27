@@ -9,8 +9,9 @@ HELLO.COM: 132 bytes
 A>hello
 ```
 
-`asm fonte.asm [saida.com]`: sem o segundo nome, a saída tem o nome do fonte
-com extensão `.COM`. As mensagens vão para a saída padrão
+`asm fonte.asm [saida.com] [/m]`: sem o segundo nome, a saída tem o nome do
+fonte com extensão `.COM`. Com `/m`, grava também o mapa para o debugger
+(`.MAP`, gerado por `sw/dbg/mapa.c`; ver `sw/dbg/LEIAME.md`). As mensagens vão para a saída padrão
 (`asm x.asm > erros.txt` funciona). O ERRORLEVEL é 0 se montou, 1 se o fonte
 tem erros e 2 se não conseguiu ler ou gravar. Com erro, o `.COM` não é gravado.
 
@@ -21,6 +22,7 @@ tem erros e 2 se não conseguiu ler ou gravar. Com erro, o `.COM` não é gravad
 | `sw/dos/asm/asm.c` | o núcleo: léxico, expressões, símbolos, passadas e codificação; não depende de plataforma |
 | `sw/dos/asm/dos.c` | o `main` do DOS: linha de comando no PSP, arquivos pela INT 21h, saída em blocos de 512 bytes |
 | `sw/dos/asm/host.c` | o mesmo núcleo no Linux (`build/asm/asmhost`), para testar |
+| `sw/dbg/mapa.c` | o gerador do `.MAP` (fica com o debugger); liga-se a dois ganchos opcionais do núcleo, `asm_ao_simbolo` e `asm_ao_linha` |
 | `sw/dos/c/crt0.S` | início dos `.COM` em C: zera o `.bss`, chama `main`, sai com o valor dela |
 | `sw/dos/asm/testes/` | fontes de teste (o NASM é a referência) |
 | `tools/testa_asm.py` | os testes (abaixo) |
@@ -113,7 +115,7 @@ python3 tools/testa_asm.py --sim     # + o hello.asm no 8086 de HDL (minutos)
 ## Usar no seu disco
 
 ```sh
-python3 tools/com.py sw/dos/asm/asm.c sw/dos/asm/dos.c --saida build/asm/ASM.COM \
+python3 tools/com.py sw/dos/asm/asm.c sw/dos/asm/dos.c sw/dbg/mapa.c --saida build/asm/ASM.COM \
     --disco misc/dos.img
 mcopy -o -i misc/dos.img sw/dos/hello.asm ::HELLO.ASM
 python3 tools/roda.py sw/bios.S --disco misc/dos.img --teclado --intervalo 20000

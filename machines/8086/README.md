@@ -26,6 +26,7 @@ interrupções, porta serial e disco IDE.
 - [x] Disco IDE: lê e grava uma imagem `.img`; a mesma ROM roda no QEMU
 - [x] BIOS mínima (`sw/bios.S`): dá boot no MS-DOS 2.11 (Compaq) pelo disco IDE
 - [x] Assembler 8086 que roda dentro do DOS (`sw/dos/asm`), igual ao NASM byte a byte
+- [x] Depurador no DOS (`sw/dbg`): passo a passo, breakpoints, linhas do fonte e rótulos do `.MAP`
 - [x] Circuito no Logisim Evolution, com o disco IDE
 - [ ] FPGA (Tang Nano 9K): memória na PSRAM e ROM de microcódigo na BSRAM
 
@@ -49,7 +50,7 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 |---|---|
 | `hdl/` | os chips (`.hdl`) e seus testes (`.tst`/`.cmp`), como nos projetos do curso |
 | `microcodigo/` | `8086.uasm` (o microcódigo), `8086.lst` (listagem montada) e `ucode.json` |
-| `sw/` | programas para a ROM (`monitor.S`, `ola.S`, `olamundo.c`, `disco.S`, `bios.S`); `sw/c/` tem o `crt0`, o script de linker e o `hw.h` dos programas em C; `sw/dos/` tem programas `.COM` para o DOS (`hello.S`) e `sw/dos/asm/`, um assembler 8086 que roda no DOS |
+| `sw/` | programas para a ROM (`monitor.S`, `ola.S`, `olamundo.c`, `disco.S`, `bios.S`); `sw/c/` tem o `crt0`, o script de linker e o `hw.h` dos programas em C; `sw/dos/` tem programas `.COM` para o DOS (`hello.S`) e `sw/dos/asm/`, um assembler 8086 que roda no DOS; `sw/dbg/` é o depurador `DBG.COM` (com o teste do passo a passo, o gerador do `.MAP` e o desmontador) |
 | `tools/` | scripts Python (tabela abaixo) |
 | `testes/` | `gera_testes.py` (modelos de referência que geram os `.tst`/`.cmp`) e `sst/` (amostra da SingleStepTests) |
 | `sim/` | bancos de teste Verilog e primitivos (RAM16K, ROM32K, Nand, DFF) |
@@ -72,6 +73,9 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 | `tools/roda.py` | roda o computador inteiro com um programa (Verilator; `--sim iverilog` opcional; `--teclado` liga o teclado do terminal) |
 | `tools/com.py` | monta (`.S`) ou compila (`.c`, gcc-ia16) um programa para o DOS (`.COM`, origem 100h) e copia para a imagem do disco |
 | `tools/testa_asm.py` | testa o assembler do DOS contra o NASM, no Linux, no DOS do QEMU (`--dos`) e no 8086 de HDL (`--sim`) |
+| `tools/testa_mapa.py` | testa o `.MAP` do debugger (`sw/dbg/mapa.c`) contra o mapa e a listagem do NASM (`--dos`: também dentro do DOS) |
+| `tools/testa_dis.py` | testa o desmontador do debugger (`sw/dbg/dis.c`) contra o `ndisasm`, com ida e volta pelo NASM e pelo ASM (`--dos`: o `DIS.COM` dentro do DOS) |
+| `tools/testa_dbg.py` | testa o depurador (`DBG.COM`) numa sessão digitada no DOS do QEMU (`--sim`: também no 8086 de HDL) |
 | `tools/diagrama.py` | desenha `docs/hierarquia.png` a partir dos `.hdl` |
 
 ## Decisões de projeto

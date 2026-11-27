@@ -290,7 +290,7 @@ sobra espaço para a pilha no segmento.
 `.COM`. Detalhes, sintaxe e limites em [`docs/asm.md`](docs/asm.md).
 
 ```sh
-python3 tools/com.py sw/dos/asm/asm.c sw/dos/asm/dos.c --saida build/asm/ASM.COM \
+python3 tools/com.py sw/dos/asm/asm.c sw/dos/asm/dos.c sw/dbg/mapa.c --saida build/asm/ASM.COM \
     --disco misc/dos.img
 mcopy -o -i misc/dos.img sw/dos/hello.asm ::HELLO.ASM
 python3 tools/roda.py sw/bios.S --disco misc/dos.img --teclado --intervalo 20000
