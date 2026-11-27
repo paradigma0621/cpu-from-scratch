@@ -1,0 +1,17 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Multiplexador de 32 entradas de 16 bits: out = in<sel>.
+ * É o barramento interno da EU: cada microinstrução escolhe uma fonte.
+ */
+CHIP Mux32Way16 {
+    IN in0[16], in1[16], in2[16], in3[16], in4[16], in5[16], in6[16], in7[16], in8[16], in9[16], in10[16], in11[16], in12[16], in13[16], in14[16], in15[16], in16[16], in17[16], in18[16], in19[16], in20[16], in21[16], in22[16], in23[16], in24[16], in25[16], in26[16], in27[16], in28[16], in29[16], in30[16], in31[16],
+       sel[5];
+    OUT out[16];
+
+    PARTS:
+    Mux8Way16(a=in0, b=in1, c=in2, d=in3, e=in4, f=in5, g=in6, h=in7, sel=sel[0..2], out=g0);
+    Mux8Way16(a=in8, b=in9, c=in10, d=in11, e=in12, f=in13, g=in14, h=in15, sel=sel[0..2], out=g1);
+    Mux8Way16(a=in16, b=in17, c=in18, d=in19, e=in20, f=in21, g=in22, h=in23, sel=sel[0..2], out=g2);
+    Mux8Way16(a=in24, b=in25, c=in26, d=in27, e=in28, f=in29, g=in30, h=in31, sel=sel[0..2], out=g3);
+    Mux4Way16(a=g0, b=g1, c=g2, d=g3, sel=sel[3..4], out=out);
+}

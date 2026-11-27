@@ -9,7 +9,7 @@ Hack (nand2tetris), Intel 8086 e outras. Simulação, circuitos Logisim e FPGA
 | Máquina | Pasta | Hardware | Status |
 |---|---|---|---|
 | Hack (nand2tetris) | [`machines/hack`](machines/hack) | HDL do curso, Verilog (Tang Nano 9K), Logisim | projetos 1–5 concluídos; roda simulado e na placa |
-| Intel 8086 | [`machines/8086`](machines/8086) | HDL, microcódigo, Logisim | em andamento (migrando para cá) |
+| Intel 8086 | [`machines/8086`](machines/8086) | HDL do curso (sobre as portas do Hack), microcódigo, Verilog (simulado), Logisim | ISA completa, validada com a SingleStepTests; FPGA pendente |
 
 Cada máquina tem um `README.md` (o que é, como está construída, status) e um
 `RUNBOOK.md` (passo a passo para testar, simular e rodar).

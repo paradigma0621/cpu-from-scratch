@@ -1,0 +1,32 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Decide se um ciclo de barramento começa no próximo clock, e de quem é.
+ * Só se decide com o barramento livre (Ti) ou no último estado (T4).
+ * Prioridade:
+ *   1. a segunda metade de um acesso da EU (needSecond: palavra em endereço
+ *      ímpar, ou o 2º ciclo de INTA)
+ *   2. um pedido da EU (euReq) -- exceto no T4 de um ciclo da própria EU,
+ *      pois a EU só faz o pedido seguinte depois de avançar
+ *   3. a pré-busca de instruções (pfWant)
+ */
+CHIP BusArbiter {
+    IN t1, t2, t3, t4, curEU, euReq, pfWant, needSecond;
+    OUT start, startEU, eu2;
+
+    PARTS:
+    Or(a=t1, b=t2, out=t12);
+    Or(a=t12, b=t3, out=t123);
+    Or(a=t123, b=t4, out=busy);
+    Not(in=busy, out=idle);
+    Or(a=idle, b=t4, out=free);
+    And(a=t4, b=needSecond, out=e2, out=eu2);
+    Not(in=curEU, out=ncur);
+    And(a=t4, b=ncur, out=t4pf);
+    Or(a=idle, b=t4pf, out=euMay);
+    And(a=euReq, b=euMay, out=euNew);
+    Or(a=e2, b=euNew, out=sEU, out=startEU);
+    Not(in=sEU, out=nsEU);
+    And(a=free, b=pfWant, out=pfMay);
+    And(a=pfMay, b=nsEU, out=sPF);
+    Or(a=sEU, b=sPF, out=start);
+}

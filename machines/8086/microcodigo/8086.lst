@@ -1,0 +1,657 @@
+; Listagem gerada por tools/uasm.py a partir de microcodigo/8086.uasm
+; end  u0   u1   u2    fonte
+nada:
+000  A000 0000 0000  nada:       rni
+irq_intr:
+001  2AF4 1400 002D  irq_intr:   inta, byte, OPR -> TMPC, jmp int_comum
+irq_nmi:
+002  2000 0000 0004  irq_nmi:    jmp i_nmi
+irq_trap:
+003  2000 0000 0006  irq_trap:   jmp i_trap
+i_nmi:
+004  06FD 0000 0002  i_nmi:      #2 -> TMPC, word
+005  2000 0000 002D  jmp int_comum
+i_trap:
+006  06FD 0000 0001  i_trap:     #1 -> TMPC, word
+007  2000 0000 002D  jmp int_comum
+ea_bx_si:
+008  06A7 0000 0000  ea_bx_si:   BX -> TMPA, word
+009  26CA 0000 0017  SI -> TMPB, word, jmp ea_soma
+ea_bx_di:
+00A  06A7 0000 0000  ea_bx_di:   BX -> TMPA, word
+00B  26CB 0000 0017  DI -> TMPB, word, jmp ea_soma
+ea_bp_si:
+00C  06A9 0000 0000  ea_bp_si:   BP -> TMPA, word
+00D  26CA 0000 0017  SI -> TMPB, word, jmp ea_soma
+ea_bp_di:
+00E  06A9 0000 0000  ea_bp_di:   BP -> TMPA, word
+00F  26CB 0000 0017  DI -> TMPB, word, jmp ea_soma
+ea_si:
+010  26AA 0000 0018  ea_si:      SI -> TMPA, word, jmp ea_desl
+ea_di:
+011  26AB 0000 0018  ea_di:      DI -> TMPA, word, jmp ea_desl
+ea_bp:
+012  26A9 0000 0018  ea_bp:      BP -> TMPA, word, jmp ea_desl
+ea_bx:
+013  26A7 0000 0018  ea_bx:      BX -> TMPA, word, jmp ea_desl
+ea_direto:
+014  0355 0000 0000  ea_direto:  Q -> TMPBL
+015  0375 0000 0000  Q -> TMPBH
+016  8678 0000 0000  TMPB -> IND, word, ret
+ea_soma:
+017  06BB 0000 0000  ea_soma:    alu ADD, SIGMA -> TMPA, word
+ea_desl:
+018  2000 0040 001B  ea_desl:    jmp ea_d8 if MOD1
+019  2000 0060 001D  jmp ea_d16 if MOD2
+01A  8677 0000 0000  TMPA -> IND, word, ret
+ea_d8:
+01B  06D6 0000 0000  ea_d8:      SQ -> TMPB, word
+01C  867B 0000 0000  alu ADD, SIGMA -> IND, word, ret
+ea_d16:
+01D  0355 0000 0000  ea_d16:     Q -> TMPBL
+01E  0375 0000 0000  Q -> TMPBH
+01F  867B 0000 0000  alu ADD, SIGMA -> IND, word, ret
+push:
+020  0668 0000 0000  push:       SP -> IND, word
+021  0400 0000 0800  ind-, word
+022  8513 6800 0000  IND -> SP, word, wr SS, ret
+push_rni:
+023  0668 0000 0000  push_rni:   SP -> IND, word
+024  0400 0000 0800  ind-, word
+025  A513 6800 0000  IND -> SP, word, wr SS, rni
+pop:
+026  0668 0000 0000  pop:        SP -> IND, word
+027  0400 6400 0400  rd SS, word, ind+
+028  8513 0000 0000  IND -> SP, word, ret
+cx_dec:
+029  06A5 0000 0000  cx_dec:     CX -> TMPA, word
+02A  84BB 000A 0000  alu DEC, SIGMA -> CX, word, ret
+jrel:
+02B  06B2 0000 0000  jrel:       IP -> TMPA, word
+02C  A65B 0000 0000  alu ADD, SIGMA -> IP, word, rni
+int_comum:
+02D  669A 0000 0020  int_comum:  FLAGS -> OPR, word, call push
+02E  668F 0000 8020  CS -> OPR, word, clit, call push
+02F  6692 0000 0020  IP -> OPR, word, call push
+030  06B9 0000 0000  TMPC -> TMPA, word
+031  06D9 0000 0000  TMPC -> TMPB, word
+032  06BB 0000 0000  alu ADD, SIGMA -> TMPA, word
+033  06D7 0000 0000  TMPA -> TMPB, word
+034  067B 0000 0000  alu ADD, SIGMA -> IND, word
+035  06D4 A400 0400  rd ZERO, word, ind+, OPR -> TMPB
+036  05F4 A400 0000  rd ZERO, word, OPR -> CS
+037  A658 0000 0000  TMPB -> IP, word, rni
+div0:
+038  06FD 0000 0000  div0:       #0 -> TMPC, word
+039  2000 0000 002D  jmp int_comum
+rep_int:
+03A  06B2 0000 0000  rep_int:    IP -> TMPA, word
+03B  06DD 0000 0002  #2 -> TMPB, word
+03C  A65B 0005 0000  alu SUB, SIGMA -> IP, word, rni
+alu_rm:
+03D  2000 19E0 0043  alu_rm:     rdrm, jmp alu_reg_rm if OPB1
+03E  02A3 0000 0000  R -> TMPA
+03F  22C1 0200 0042  M -> TMPB, jmp alu_rm_cmp if XCMP
+040  107B 0008 0000  alu XI, F, SIGMA -> R
+041  A000 1C00 0000  wrrm, rni
+alu_rm_cmp:
+042  B000 0008 0000  alu_rm_cmp: alu XI, F, rni
+alu_reg_rm:
+043  02A1 0000 0000  alu_reg_rm: M -> TMPA
+044  22C3 0200 0042  R -> TMPB, jmp alu_rm_cmp if XCMP
+045  B03B 0008 0000  alu XI, F, SIGMA -> M, rni
+alu_acc:
+046  02A4 0000 0000  alu_acc:    AX -> TMPA
+047  4355 0160 0049  Q -> TMPBL, jmp alu_acc2 ifn W
+048  0375 0000 0000  Q -> TMPBH
+alu_acc2:
+049  2000 0200 0042  alu_acc2:   jmp alu_rm_cmp if XCMP
+04A  B09B 0008 0000  alu XI, F, SIGMA -> AX, rni
+grp1:
+04B  42A3 1960 0050  grp1:       rdrm, R -> TMPA, jmp grp1_b ifn W
+04C  2000 01E0 004F  jmp grp1_s if OPB1
+04D  0355 0000 0000  Q -> TMPBL
+04E  2375 0000 0051  Q -> TMPBH, jmp grp1_op
+grp1_s:
+04F  26D6 0000 0051  grp1_s:     SQ -> TMPB, word, jmp grp1_op
+grp1_b:
+050  0355 0000 0000  grp1_b:     Q -> TMPBL
+grp1_op:
+051  2000 0200 0042  grp1_op:    jmp alu_rm_cmp if XCMP
+052  107B 0008 0000  alu XI, F, SIGMA -> R
+053  A000 1C00 0000  wrrm, rni
+test_rm:
+054  02A3 1800 0000  test_rm:    rdrm, R -> TMPA
+055  02C1 0000 0000  M -> TMPB
+056  B000 0004 0000  alu AND, F, rni
+test_acc:
+057  02A4 0000 0000  test_acc:   AX -> TMPA
+058  4355 0160 005A  Q -> TMPBL, jmp test_acc2 ifn W
+059  0375 0000 0000  Q -> TMPBH
+test_acc2:
+05A  B000 0004 0000  test_acc2:  alu AND, F, rni
+inc_r:
+05B  06A2 0000 0000  inc_r:      N -> TMPA, word
+05C  B45B 0009 0000  alu INC, F, SIGMA -> N, word, rni
+dec_r:
+05D  06A2 0000 0000  dec_r:      N -> TMPA, word
+05E  B45B 000A 0000  alu DEC, F, SIGMA -> N, word, rni
+inc_rm:
+05F  02A3 1800 0000  inc_rm:     rdrm, R -> TMPA
+060  107B 0009 0000  alu INC, F, SIGMA -> R
+061  A000 1C00 0000  wrrm, rni
+dec_rm:
+062  02A3 1800 0000  dec_rm:     rdrm, R -> TMPA
+063  107B 000A 0000  alu DEC, F, SIGMA -> R
+064  A000 1C00 0000  wrrm, rni
+test_imm:
+065  02A3 1800 0000  test_imm:   rdrm, R -> TMPA
+066  4355 0160 0068  Q -> TMPBL, jmp test_imm2 ifn W
+067  0375 0000 0000  Q -> TMPBH
+test_imm2:
+068  B000 0004 0000  test_imm2:  alu AND, F, rni
+not_rm:
+069  02A3 1800 0000  not_rm:     rdrm, R -> TMPA
+06A  007B 000C 0000  alu NOT, SIGMA -> R
+06B  A000 1C00 0000  wrrm, rni
+neg_rm:
+06C  02A3 1800 0000  neg_rm:     rdrm, R -> TMPA
+06D  107B 000B 0000  alu NEG, F, SIGMA -> R
+06E  A000 1C00 0000  wrrm, rni
+shift:
+06F  22A3 19E0 0072  shift:      rdrm, R -> TMPA, jmp shift_cl if OPB1
+070  107B 000E 0000  alu XS, F, SIGMA -> R
+071  A000 1C00 0000  wrrm, rni
+shift_cl:
+072  0BC5 0000 0000  shift_cl:   CL -> CNT
+073  A000 0140 0000  rni if CNTZ
+shift_lp:
+074  12BB 000E B000  shift_lp:   alu XS, F, SIGMA -> TMPA, cntdec
+075  4000 0140 0074  jmp shift_lp ifn CNTZ
+076  0077 0000 0000  TMPA -> R
+077  A000 1C00 0000  wrrm, rni
+daa:
+078  0AA4 0000 0000  daa:        AL -> TMPA
+079  B89B 000F 0000  alu DAA, F, SIGMA -> AL, rni
+das:
+07A  0AA4 0000 0000  das:        AL -> TMPA
+07B  B89B 0010 0000  alu DAS, F, SIGMA -> AL, rni
+aaa:
+07C  0AA4 0000 0000  aaa:        AL -> TMPA
+07D  189B 0011 0000  alu AAA, F, SIGMA -> AL
+07E  C000 0100 0000  rni ifn AF
+07F  0AA8 0000 0000  AH -> TMPA
+080  A91B 0009 0000  alu INC, SIGMA -> AH, rni
+aas:
+081  0AA4 0000 0000  aas:        AL -> TMPA
+082  189B 0012 0000  alu AAS, F, SIGMA -> AL
+083  C000 0100 0000  rni ifn AF
+084  0AA8 0000 0000  AH -> TMPA
+085  A91B 000A 0000  alu DEC, SIGMA -> AH, rni
+aam:
+086  02D5 0000 0000  aam:        Q -> TMPB
+087  02BD 0000 0000  #0 -> TMPA
+088  0AE4 0000 0000  AL -> TMPC
+089  1800 0005 0000  alu SUB, F, byte
+08A  4000 00A0 0038  jmp div0 ifn CF
+08B  0800 0000 A000  cntw, byte
+aam_lp:
+08C  0ABB 0015 B000  aam_lp:     alu DIVS, SIGMA -> TMPA, byte, cntdec
+08D  4000 0140 008C  jmp aam_lp ifn CNTZ
+08E  0919 0000 0000  TMPC -> AH
+08F  0897 0000 0000  TMPA -> AL
+090  06D7 0000 0000  TMPA -> TMPB, word
+091  B800 0001 0000  alu OR, F, byte, rni
+aad:
+092  02D5 0000 0000  aad:        Q -> TMPB
+093  0AE8 0000 0000  AH -> TMPC
+094  0ABD 0000 A000  #0 -> TMPA, cntw, byte
+aad_lp:
+095  0ABB 0014 B000  aad_lp:     alu MULS, SIGMA -> TMPA, byte, cntdec
+096  4000 0140 0095  jmp aad_lp ifn CNTZ
+097  06D9 0000 0000  TMPC -> TMPB, word
+098  0AA4 0000 0000  AL -> TMPA
+099  189B 0000 0000  alu ADD, F, SIGMA -> AL
+09A  A91D 0000 0000  #0 -> AH, rni
+cbw:
+09B  0AA4 0000 0000  cbw:        AL -> TMPA
+09C  A91B 0013 0000  alu SEXT, SIGMA -> AH, rni
+cwd:
+09D  06A4 0000 0000  cwd:        AX -> TMPA, word
+09E  A4DB 0013 0000  alu SEXT, SIGMA -> DX, word, rni
+salc:
+09F  2000 00A0 00A1  salc:       jmp salc1 if CF
+0A0  A89D 0000 0000  #0 -> AL, rni
+salc1:
+0A1  A89C 0000 0000  salc1:      ONES -> AL, rni
+mul:
+0A2  02C3 1800 0000  mul:        rdrm, R -> TMPB
+0A3  02E4 0000 0000  AX -> TMPC
+0A4  02BD 0000 A000  #0 -> TMPA, cntw
+mul_lp:
+0A5  02BB 0014 B000  mul_lp:     alu MULS, SIGMA -> TMPA, cntdec
+0A6  4000 0140 00A5  jmp mul_lp ifn CNTZ
+0A7  0099 0000 0000  TMPC -> AX
+0A8  2000 0160 00AA  jmp mul_w if W
+0A9  2917 0000 00AB  TMPA -> AH, jmp mul_fl
+mul_w:
+0AA  04D7 0000 0000  mul_w:      TMPA -> DX, word
+mul_fl:
+0AB  06DD 0000 0000  mul_fl:     #0 -> TMPB, word
+0AC  B000 0016 0000  alu NEF, F, rni
+imul:
+0AD  02A3 1800 D000  imul:       rdrm, R -> TMPA, clrsgn
+0AE  4000 0240 00B0  jmp imul1 ifn ANEG
+0AF  02BB 000B E000  alu NEG, SIGMA -> TMPA, tgl1
+imul1:
+0B0  06D7 0000 0000  imul1:      TMPA -> TMPB, word
+0B1  02A4 0000 0000  AX -> TMPA
+0B2  4000 0240 00B4  jmp imul2 ifn ANEG
+0B3  02BB 000B E000  alu NEG, SIGMA -> TMPA, tgl1
+imul2:
+0B4  06F7 0000 0000  imul2:      TMPA -> TMPC, word
+0B5  02BD 0000 A000  #0 -> TMPA, cntw
+imul_lp:
+0B6  02BB 0014 B000  imul_lp:    alu MULS, SIGMA -> TMPA, cntdec
+0B7  4000 0140 00B6  jmp imul_lp ifn CNTZ
+0B8  4000 02A0 00BE  jmp imul3 ifn SGN1
+0B9  06D7 0000 0000  TMPA -> TMPB, word
+0BA  06B9 0000 0000  TMPC -> TMPA, word
+0BB  12FB 000B 0000  alu NEG, F, SIGMA -> TMPC
+0BC  06BD 0000 0000  #0 -> TMPA, word
+0BD  12BB 0003 0000  alu SBB, F, SIGMA -> TMPA
+imul3:
+0BE  0099 0000 0000  imul3:      TMPC -> AX
+0BF  2000 0160 00C1  jmp imul_w if W
+0C0  2917 0000 00C2  TMPA -> AH, jmp imul_fl
+imul_w:
+0C1  04D7 0000 0000  imul_w:     TMPA -> DX, word
+imul_fl:
+0C2  06D7 0000 0000  imul_fl:    TMPA -> TMPB, word
+0C3  06B9 0000 0000  TMPC -> TMPA, word
+0C4  02BB 0013 0000  alu SEXT, SIGMA -> TMPA
+0C5  B000 0016 0000  alu NEF, F, rni
+div:
+0C6  02C3 1800 0000  div:        rdrm, R -> TMPB
+0C7  2000 0160 00CA  jmp div_w if W
+0C8  0AA8 0000 0000  AH -> TMPA
+0C9  2AE4 0000 00CC  AL -> TMPC, jmp div_go
+div_w:
+0CA  06A6 0000 0000  div_w:      DX -> TMPA, word
+0CB  06E4 0000 0000  AX -> TMPC, word
+div_go:
+0CC  1000 0005 0000  div_go:     alu SUB, F
+0CD  4000 00A0 0038  jmp div0 ifn CF
+0CE  0000 0000 A000  cntw
+div_lp:
+0CF  02BB 0015 B000  div_lp:     alu DIVS, SIGMA -> TMPA, cntdec
+0D0  4000 0140 00CF  jmp div_lp ifn CNTZ
+0D1  0099 0000 0000  TMPC -> AX
+0D2  2000 0160 00D4  jmp div_w2 if W
+0D3  A917 0000 0000  TMPA -> AH, rni
+div_w2:
+0D4  A4D7 0000 0000  div_w2:     TMPA -> DX, word, rni
+idiv:
+0D5  02C3 1800 D000  idiv:       rdrm, R -> TMPB, clrsgn
+0D6  2000 0160 00D9  jmp idiv_w if W
+0D7  0AA8 0000 0000  AH -> TMPA
+0D8  2AE4 0000 00DB  AL -> TMPC, jmp idiv1
+idiv_w:
+0D9  06A6 0000 0000  idiv_w:     DX -> TMPA, word
+0DA  06E4 0000 0000  AX -> TMPC, word
+idiv1:
+0DB  4000 0240 00E3  idiv1:      jmp idiv2 ifn ANEG
+0DC  0698 0000 C000  TMPB -> OPR, word, tgl12
+0DD  06D7 0000 0000  TMPA -> TMPB, word
+0DE  06B9 0000 0000  TMPC -> TMPA, word
+0DF  12FB 000B 0000  alu NEG, F, SIGMA -> TMPC
+0E0  06BD 0000 0000  #0 -> TMPA, word
+0E1  12BB 0003 0000  alu SBB, F, SIGMA -> TMPA
+0E2  06D4 0000 0000  OPR -> TMPB, word
+idiv2:
+0E3  4000 0260 00E8  idiv2:      jmp idiv3 ifn BNEG
+0E4  0697 0000 E000  TMPA -> OPR, word, tgl1
+0E5  06B8 0000 0000  TMPB -> TMPA, word
+0E6  02DB 000B 0000  alu NEG, SIGMA -> TMPB
+0E7  06B4 0000 0000  OPR -> TMPA, word
+idiv3:
+0E8  1000 0005 0000  idiv3:      alu SUB, F
+0E9  4000 00A0 0038  jmp div0 ifn CF
+0EA  0000 0000 A000  cntw
+idiv_lp:
+0EB  02BB 0015 B000  idiv_lp:    alu DIVS, SIGMA -> TMPA, cntdec
+0EC  4000 0140 00EB  jmp idiv_lp ifn CNTZ
+0ED  2000 0280 0038  jmp div0 if CNEG
+0EE  4000 0180 00F0  jmp idiv4 ifn REP
+0EF  0000 0000 E000  tgl1
+idiv4:
+0F0  4000 02A0 00F5  idiv4:      jmp idiv5 ifn SGN1
+0F1  0697 0000 0000  TMPA -> OPR, word
+0F2  06B9 0000 0000  TMPC -> TMPA, word
+0F3  02FB 000B 0000  alu NEG, SIGMA -> TMPC
+0F4  06B4 0000 0000  OPR -> TMPA, word
+idiv5:
+0F5  4000 02C0 00F7  idiv5:      jmp idiv6 ifn SGN2
+0F6  02BB 000B 0000  alu NEG, SIGMA -> TMPA
+idiv6:
+0F7  0099 0000 0000  idiv6:      TMPC -> AX
+0F8  2000 0160 00FA  jmp idiv_w2 if W
+0F9  A917 0000 0000  TMPA -> AH, rni
+idiv_w2:
+0FA  A4D7 0000 0000  idiv_w2:    TMPA -> DX, word, rni
+mov_rm_r:
+0FB  0061 0000 0000  mov_rm_r:   M -> R
+0FC  A000 1C00 0000  wrrm, rni
+mov_r_rm:
+0FD  A023 1800 0000  mov_r_rm:   rdrm, R -> M, rni
+mov_rm_sr:
+0FE  046C 0000 0000  mov_rm_sr:  SM -> R, word
+0FF  A400 1C00 0000  wrrm, word, rni
+mov_sr_rm:
+100  A583 1800 0000  mov_sr_rm:  rdrm, word, R -> SM, rni
+lea:
+101  A433 0000 0000  lea:        IND -> M, word, rni
+les:
+102  0434 0400 0400  les:        rd DD, word, ind+, OPR -> M
+103  A5D4 0400 0000  rd DD, word, OPR -> ES, rni
+lds:
+104  0434 0400 0400  lds:        rd DD, word, ind+, OPR -> M
+105  A634 0400 0000  rd DD, word, OPR -> DS, rni
+mov_rm_imm:
+106  4355 0160 0108  mov_rm_imm: Q -> TMPBL, jmp mov_rm_im2 ifn W
+107  0375 0000 0000  Q -> TMPBH
+mov_rm_im2:
+108  0078 0000 0000  mov_rm_im2: TMPB -> R
+109  A000 1C00 0000  wrrm, rni
+mov_r_imm:
+10A  4355 0160 010C  mov_r_imm:  Q -> TMPBL, jmp mov_r_im2 ifn W
+10B  0375 0000 0000  Q -> TMPBH
+mov_r_im2:
+10C  A058 0000 0000  mov_r_im2:  TMPB -> N, rni
+mov_acc_m:
+10D  0355 0000 0000  mov_acc_m:  Q -> TMPBL
+10E  0375 0000 0000  Q -> TMPBH
+10F  0678 0000 0000  TMPB -> IND, word
+110  A094 0400 0000  rd DD, OPR -> AX, rni
+mov_m_acc:
+111  0355 0000 0000  mov_m_acc:  Q -> TMPBL
+112  0375 0000 0000  Q -> TMPBH
+113  0678 0000 0000  TMPB -> IND, word
+114  0284 0000 0000  AX -> OPR
+115  A000 0800 0000  wr DD, rni
+xchg_rm:
+116  02A3 1800 0000  xchg_rm:    rdrm, R -> TMPA
+117  02C1 0000 0000  M -> TMPB
+118  0037 0000 0000  TMPA -> M
+119  0078 0000 0000  TMPB -> R
+11A  A000 1C00 0000  wrrm, rni
+xchg_ax:
+11B  06A4 0000 0000  xchg_ax:    AX -> TMPA, word
+11C  0482 0000 0000  N -> AX, word
+11D  A457 0000 0000  TMPA -> N, word, rni
+xlat:
+11E  06A7 0000 0000  xlat:       BX -> TMPA, word
+11F  0AC4 0000 0000  AL -> TMPB
+120  067B 0000 0000  alu ADD, SIGMA -> IND, word
+121  A894 0400 0000  rd DD, byte, OPR -> AL, rni
+sahf:
+122  ABA8 0000 0000  sahf:       AH -> FLAGSL, rni
+lahf:
+123  A91A 0000 0000  lahf:       FLAGS -> AH, rni
+push_r:
+124  0668 0000 0000  push_r:     SP -> IND, word
+125  0400 0000 0800  ind-, word
+126  0513 0000 0000  IND -> SP, word
+127  0682 0000 0000  N -> OPR, word
+128  A400 6800 0000  wr SS, word, rni
+pop_r:
+129  6000 0000 0026  pop_r:      call pop
+12A  A454 0000 0000  OPR -> N, word, rni
+push_seg:
+12B  268D 0000 0023  push_seg:   SN -> OPR, word, jmp push_rni
+pop_seg:
+12C  6000 0000 0026  pop_seg:    call pop
+12D  A5B4 0000 0000  OPR -> SN, word, rni
+pop_rm:
+12E  06D3 0000 0000  pop_rm:     IND -> TMPB, word
+12F  6000 0000 0026  call pop
+130  0678 0000 0000  TMPB -> IND, word
+131  0474 0000 0000  OPR -> R, word
+132  A400 1C00 0000  wrrm, word, rni
+push_rm:
+133  2683 1800 0023  push_rm:    rdrm, word, R -> OPR, jmp push_rni
+pushf:
+134  269A 0000 0023  pushf:      FLAGS -> OPR, word, jmp push_rni
+popf:
+135  6000 0000 0026  popf:       call pop
+136  A794 0000 0000  OPR -> FLAGS, word, rni
+jcc:
+137  26D6 0080 002B  jcc:        SQ -> TMPB, word, jmp jrel if JCC
+138  A000 0000 0000  rni
+jmp_rel8:
+139  26D6 0000 002B  jmp_rel8:   SQ -> TMPB, word, jmp jrel
+jmp_rel16:
+13A  0355 0000 0000  jmp_rel16:  Q -> TMPBL
+13B  2375 0000 002B  Q -> TMPBH, jmp jrel
+jmp_far:
+13C  0355 0000 0000  jmp_far:    Q -> TMPBL
+13D  0375 0000 0000  Q -> TMPBH
+13E  0315 0000 0000  Q -> TMPAL
+13F  0335 0000 0000  Q -> TMPAH
+140  05F7 0000 0000  TMPA -> CS, word
+141  A658 0000 0000  TMPB -> IP, word, rni
+jmp_rm:
+142  A643 1800 0000  jmp_rm:     rdrm, word, R -> IP, rni
+jmpf_m:
+143  06D4 0400 0400  jmpf_m:     rd DD, word, ind+, OPR -> TMPB
+144  05F4 0400 0000  rd DD, word, OPR -> CS
+145  A658 0000 0000  TMPB -> IP, word, rni
+call_rel:
+146  0355 0000 0000  call_rel:   Q -> TMPBL
+147  0375 0000 0000  Q -> TMPBH
+148  6692 0000 0020  IP -> OPR, word, call push
+149  2000 0000 002B  jmp jrel
+call_far:
+14A  0355 0000 0000  call_far:   Q -> TMPBL
+14B  0375 0000 0000  Q -> TMPBH
+14C  0315 0000 0000  Q -> TMPAL
+14D  0335 0000 0000  Q -> TMPAH
+14E  668F 0000 0020  CS -> OPR, word, call push
+14F  6692 0000 0020  IP -> OPR, word, call push
+150  05F7 0000 0000  TMPA -> CS, word
+151  A658 0000 0000  TMPB -> IP, word, rni
+call_rm:
+152  06C3 1800 0000  call_rm:    rdrm, word, R -> TMPB
+153  6692 0000 0020  IP -> OPR, word, call push
+154  A658 0000 0000  TMPB -> IP, word, rni
+callf_m:
+155  06D4 0400 0400  callf_m:    rd DD, word, ind+, OPR -> TMPB
+156  06B4 0400 0000  rd DD, word, OPR -> TMPA
+157  668F 0000 0020  CS -> OPR, word, call push
+158  6692 0000 0020  IP -> OPR, word, call push
+159  05F7 0000 0000  TMPA -> CS, word
+15A  A658 0000 0000  TMPB -> IP, word, rni
+ret_imm:
+15B  0355 0000 0000  ret_imm:    Q -> TMPBL
+15C  0375 0000 0000  Q -> TMPBH
+15D  6000 0000 0026  call pop
+15E  0654 0000 0000  OPR -> IP, word
+15F  06A8 0000 0000  SP -> TMPA, word
+160  A51B 0000 0000  alu ADD, SIGMA -> SP, word, rni
+ret_near:
+161  6000 0000 0026  ret_near:   call pop
+162  A654 0000 0000  OPR -> IP, word, rni
+retf_imm:
+163  0355 0000 0000  retf_imm:   Q -> TMPBL
+164  0375 0000 0000  Q -> TMPBH
+165  6000 0000 0026  call pop
+166  06B4 0000 0000  OPR -> TMPA, word
+167  6000 0000 0026  call pop
+168  05F4 0000 0000  OPR -> CS, word
+169  0657 0000 0000  TMPA -> IP, word
+16A  06A8 0000 0000  SP -> TMPA, word
+16B  A51B 0000 0000  alu ADD, SIGMA -> SP, word, rni
+retf:
+16C  6000 0000 0026  retf:       call pop
+16D  06B4 0000 0000  OPR -> TMPA, word
+16E  6000 0000 0026  call pop
+16F  05F4 0000 0000  OPR -> CS, word
+170  A657 0000 0000  TMPA -> IP, word, rni
+loopnz:
+171  06D6 0000 0000  loopnz:     SQ -> TMPB, word
+172  6000 0000 0029  call cx_dec
+173  A000 0120 0000  rni if CXZ
+174  A000 00C0 0000  rni if ZF
+175  2000 0000 002B  jmp jrel
+loopz:
+176  06D6 0000 0000  loopz:      SQ -> TMPB, word
+177  6000 0000 0029  call cx_dec
+178  A000 0120 0000  rni if CXZ
+179  C000 00C0 0000  rni ifn ZF
+17A  2000 0000 002B  jmp jrel
+loop:
+17B  06D6 0000 0000  loop:       SQ -> TMPB, word
+17C  6000 0000 0029  call cx_dec
+17D  A000 0120 0000  rni if CXZ
+17E  2000 0000 002B  jmp jrel
+jcxz:
+17F  26D6 0120 002B  jcxz:       SQ -> TMPB, word, jmp jrel if CXZ
+180  A000 0000 0000  rni
+int3:
+181  06FD 0000 0003  int3:       #3 -> TMPC, word
+182  2000 0000 002D  jmp int_comum
+int_n:
+183  22F5 0000 002D  int_n:      Q -> TMPC, jmp int_comum
+into:
+184  C000 00E0 0000  into:       rni ifn OF
+185  06FD 0000 0004  #4 -> TMPC, word
+186  2000 0000 002D  jmp int_comum
+iret:
+187  6000 0000 0026  iret:       call pop
+188  06B4 0000 0000  OPR -> TMPA, word
+189  6000 0000 0026  call pop
+18A  05F4 0000 0000  OPR -> CS, word
+18B  6000 0000 0026  call pop
+18C  0794 0000 0000  OPR -> FLAGS, word
+18D  A657 0000 0000  TMPA -> IP, word, rni
+movs:
+18E  2000 0180 0191  movs:       jmp movs_rep if REP
+18F  6000 0000 0197  call movs_1
+190  A000 0000 0000  rni
+movs_rep:
+191  A000 0120 0000  movs_rep:   rni if CXZ
+192  6000 0000 0197  call movs_1
+193  6000 0000 0029  call cx_dec
+194  A000 0120 0000  rni if CXZ
+195  4000 0220 0191  jmp movs_rep ifn INTPEND
+196  2000 0000 003A  jmp rep_int
+movs_1:
+197  066A 0000 0000  movs_1:     SI -> IND, word
+198  0000 0400 0C00  rd DD, indd
+199  0553 0000 0000  IND -> SI, word
+19A  066B 0000 0000  DI -> IND, word
+19B  0000 2800 0C00  wr ES, indd
+19C  8573 0000 0000  IND -> DI, word, ret
+cmps:
+19D  2000 0180 01A0  cmps:       jmp cmps_rep if REP
+19E  6000 0000 01A7  call cmps_1
+19F  A000 0000 0000  rni
+cmps_rep:
+1A0  A000 0120 0000  cmps_rep:   rni if CXZ
+1A1  6000 0000 01A7  call cmps_1
+1A2  6000 0000 0029  call cx_dec
+1A3  A000 0120 0000  rni if CXZ
+1A4  A000 01A0 0000  rni if REPSTOP
+1A5  4000 0220 01A0  jmp cmps_rep ifn INTPEND
+1A6  2000 0000 003A  jmp rep_int
+cmps_1:
+1A7  066A 0000 0000  cmps_1:     SI -> IND, word
+1A8  02B4 0400 0C00  rd DD, indd, OPR -> TMPA
+1A9  0553 0000 0000  IND -> SI, word
+1AA  066B 0000 0000  DI -> IND, word
+1AB  02D4 2400 0C00  rd ES, indd, OPR -> TMPB
+1AC  0573 0000 0000  IND -> DI, word
+1AD  9000 0007 0000  alu CMP, F, ret
+stos:
+1AE  2000 0180 01B1  stos:       jmp stos_rep if REP
+1AF  6000 0000 01B7  call stos_1
+1B0  A000 0000 0000  rni
+stos_rep:
+1B1  A000 0120 0000  stos_rep:   rni if CXZ
+1B2  6000 0000 01B7  call stos_1
+1B3  6000 0000 0029  call cx_dec
+1B4  A000 0120 0000  rni if CXZ
+1B5  4000 0220 01B1  jmp stos_rep ifn INTPEND
+1B6  2000 0000 003A  jmp rep_int
+stos_1:
+1B7  066B 0000 0000  stos_1:     DI -> IND, word
+1B8  0284 0000 0000  AX -> OPR
+1B9  0000 2800 0C00  wr ES, indd
+1BA  8573 0000 0000  IND -> DI, word, ret
+lods:
+1BB  2000 0180 01BE  lods:       jmp lods_rep if REP
+1BC  6000 0000 01C4  call lods_1
+1BD  A000 0000 0000  rni
+lods_rep:
+1BE  A000 0120 0000  lods_rep:   rni if CXZ
+1BF  6000 0000 01C4  call lods_1
+1C0  6000 0000 0029  call cx_dec
+1C1  A000 0120 0000  rni if CXZ
+1C2  4000 0220 01BE  jmp lods_rep ifn INTPEND
+1C3  2000 0000 003A  jmp rep_int
+lods_1:
+1C4  066A 0000 0000  lods_1:     SI -> IND, word
+1C5  0094 0400 0C00  rd DD, indd, OPR -> AX
+1C6  8553 0000 0000  IND -> SI, word, ret
+scas:
+1C7  2000 0180 01CA  scas:       jmp scas_rep if REP
+1C8  6000 0000 01D1  call scas_1
+1C9  A000 0000 0000  rni
+scas_rep:
+1CA  A000 0120 0000  scas_rep:   rni if CXZ
+1CB  6000 0000 01D1  call scas_1
+1CC  6000 0000 0029  call cx_dec
+1CD  A000 0120 0000  rni if CXZ
+1CE  A000 01A0 0000  rni if REPSTOP
+1CF  4000 0220 01CA  jmp scas_rep ifn INTPEND
+1D0  2000 0000 003A  jmp rep_int
+scas_1:
+1D1  02A4 0000 0000  scas_1:     AX -> TMPA
+1D2  066B 0000 0000  DI -> IND, word
+1D3  02D4 2400 0C00  rd ES, indd, OPR -> TMPB
+1D4  0573 0000 0000  IND -> DI, word
+1D5  9000 0007 0000  alu CMP, F, ret
+in_imm:
+1D6  0675 0000 0000  in_imm:     Q -> IND, word
+1D7  A094 0C00 0000  in, OPR -> AX, rni
+out_imm:
+1D8  0675 0000 0000  out_imm:    Q -> IND, word
+1D9  0284 0000 0000  AX -> OPR
+1DA  A000 1000 0000  out, rni
+in_dx:
+1DB  0666 0000 0000  in_dx:      DX -> IND, word
+1DC  A094 0C00 0000  in, OPR -> AX, rni
+out_dx:
+1DD  0666 0000 0000  out_dx:     DX -> IND, word
+1DE  0284 0000 0000  AX -> OPR
+1DF  A000 1000 0000  out, rni
+hlt:
+1E0  A000 0000 9000  hlt:        hlt, rni
+cmc:
+1E1  A000 0000 3000  cmc:        cmc, rni
+clc:
+1E2  A000 0000 1000  clc:        clc, rni
+stc:
+1E3  A000 0000 2000  stc:        stc, rni
+cli:
+1E4  A000 0000 6000  cli:        cli, rni
+sti:
+1E5  A000 0000 7000  sti:        sti, rni
+cld:
+1E6  A000 0000 4000  cld:        cld, rni
+std:
+1E7  A000 0000 5000  std:        std, rni
+wait:
+1E8  A000 0000 0000  wait:       rni
+esc:
+1E9  A400 1800 0000  esc:        rdrm, word, rni

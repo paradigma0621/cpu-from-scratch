@@ -1,0 +1,18 @@
+// Computador 8086 -- camada 2 (aritmética)
+/**
+ * Somador de endereços da BIU: endereço físico = segmento * 16 + offset.
+ * O resultado tem 20 bits; como os pinos do simulador têm no máximo 16 bits,
+ * ele sai em duas partes:
+ *   lo[16] = bits 15..0 do endereço      hi[4] = bits 19..16
+ * Os 4 bits baixos são os do offset; os 16 de cima são segmento + offset>>4.
+ * O vai-um final é descartado: o endereço dá a volta em FFFFF, como no 8086.
+ */
+CHIP AddressAdder {
+    IN seg[16], off[16];
+    OUT lo[16], hi[4];
+
+    PARTS:
+    Add16(a=seg, b[0..11]=off[4..15], b[12..15]=false,
+          out[0..11]=sum12, out[12..15]=hi);
+    Or16(a[0..3]=off[0..3], a[4..15]=sum12, b=false, out=lo);
+}

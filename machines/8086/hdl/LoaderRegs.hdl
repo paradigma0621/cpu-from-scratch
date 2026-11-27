@@ -1,0 +1,45 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Registradores do loader (o estado; a lógica está em LoaderLogic).
+ *   sFC sPD sSC sDS sHALT  estado (um flip-flop cada; nenhum = EXEC)
+ *   opcode, modrm          bytes da instrução atual
+ *   segOvr/segOvrIdx       prefixo de segmento (índice = bits 4..3 do prefixo)
+ *   rep/repZ               prefixo REP (repZ = bit 0: F3=REPE, F2=REPNE)
+ *   lock                   prefixo LOCK
+ *   intrS nmiS             INTR e NMI amostrados no clock (como no 8086)
+ *   nmiPrev nmiL tfL inhL  detecção de borda do NMI, NMI pendente, TF no
+ *                          início da instrução, interrupção inibida
+ * Todas as entradas só alimentam flip-flops (efeito no próximo ciclo).
+ */
+CHIP LoaderRegs {
+    IN nFC, nPD, nSC, nDS, nHALT, opLoad, rmLoad, qByte[8],
+       segN, segIdxLoad, repN, repZLoad, lockN, intr, nmi, nmiLN, tfLN, inhLN;
+    OUT exec, sFC, sPD, sSC, sDS, sHALT, opcode[8], modrm[8],
+        segOvr, segOvrIdx[2], rep, repZ, lock, intrS, nmiS, nmiPrev, nmiL, tfL, inhL;
+
+    PARTS:
+    DFF(in=nFC, out=fc, out=sFC);
+    DFF(in=nPD, out=pd, out=sPD);
+    DFF(in=nSC, out=sc, out=sSC);
+    DFF(in=nDS, out=ds, out=sDS);
+    DFF(in=nHALT, out=hl, out=sHALT);
+    Or(a=fc, b=pd, out=s1);
+    Or(a=sc, b=ds, out=s2);
+    Or(a=s1, b=s2, out=s3);
+    Or(a=s3, b=hl, out=notExec);
+    Not(in=notExec, out=exec);
+
+    Register8(in=qByte, load=opLoad, out=opcode, out[0]=op0, out[3..4]=op34);
+    Register8(in=qByte, load=rmLoad, out=modrm);
+    DFF(in=segN, out=segOvr);
+    Register8(in[0..1]=op34, load=segIdxLoad, out[0..1]=segOvrIdx);
+    DFF(in=repN, out=rep);
+    Register8(in[0]=op0, load=repZLoad, out[0]=repZ);
+    DFF(in=lockN, out=lock);
+    DFF(in=intr, out=intrS);
+    DFF(in=nmi, out=nmiS, out=nmiS2);
+    DFF(in=nmiS2, out=nmiPrev);
+    DFF(in=nmiLN, out=nmiL);
+    DFF(in=tfLN, out=tfL);
+    DFF(in=inhLN, out=inhL);
+}

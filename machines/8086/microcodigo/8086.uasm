@@ -1,0 +1,702 @@
+; =============================================================================
+;  Microcódigo do 8086 deste projeto (escrito do zero; não é o da Intel).
+;  Montado por tools/uasm.py. Formato e semântica: docs/microcodigo.md
+;
+;  Cada linha é UMA microinstrução (um clock, se não houver espera). Itens:
+;    FONTE -> DESTINO     transferência pelo barramento interno de 16 bits
+;    #n -> DESTINO        constante (0..1023)
+;    alu OP               operação da ALU sobre tmpA (x) e tmpB (y); o
+;                         resultado aparece na fonte SIGMA nesta mesma µinstr.
+;    F                    grava as flags afetadas pela operação da ALU
+;    byte | word          largura (o padrão é o bit W da instrução)
+;    rd SEG | wr SEG      ciclo de memória em SEG:IND (dados em OPR)
+;    in | out | inta      ciclo de E/S na porta IND / reconhecimento de INTR
+;    rdrm | wrrm          lê/grava o operando r/m: memória se mod≠11, senão nada
+;    ind+ ind- indd       IND += largura / -= largura / conforme a flag DF
+;    jmp L [if|ifn C]     desvio (condicional)
+;    call L | ret         sub-rotina (um nível, como o registrador SR do 8086)
+;    rni [if|ifn C]       "run next instruction": fim da instrução
+;    clc stc cmc cld std cli sti clit hlt cntw cntdec clrsgn tgl1 tgl2 tgl12
+;
+;  Fontes/destinos especiais:
+;    M  registrador do campo reg do ModR/M     N  registrador dos bits 2..0 do opcode
+;    R  operando r/m: registrador (mod=11) ou OPR (memória)
+;    SM segmento do campo reg (bits 1..0)      SN segmento dos bits 4..3 do opcode
+;    Q  próximo byte da fila (espera se vazia) SQ idem, com extensão de sinal
+;    IP endereço da próxima instrução (PC − bytes na fila); escrever em IP
+;       esvazia a fila (é o desvio)
+; =============================================================================
+
+; ---- classes de opcode (Group Decode ROM) -----------------------------------
+.modrm   00-03 08-0B 10-13 18-1B 20-23 28-2B 30-33 38-3B 80-8F C4-C7 D0-D3 D8-DF F6-F7 FE-FF
+.prefixo_seg  26 2E 36 3E
+.prefixo_rep  F2 F3
+.prefixo_lock F0 F1
+.xreg    80-83 D0-D3
+.wbit3   B0-BF
+
+; ---- endereço efetivo (Translation ROM) -------------------------------------
+.ea 0 ea_bx_si
+.ea 1 ea_bx_di
+.ea 2 ea_bp_si
+.ea 3 ea_bp_di
+.ea 4 ea_si
+.ea 5 ea_di
+.ea 6 ea_bp
+.ea 7 ea_bx
+.ea direto ea_direto
+
+; =============================================================================
+;  Entradas fixas (o loader desvia para cá nas interrupções de hardware)
+; =============================================================================
+.org 0
+nada:       rni
+.org 1
+irq_intr:   inta, byte, OPR -> TMPC, jmp int_comum   ; vetor vem do 8259
+.org 2
+irq_nmi:    jmp i_nmi
+.org 3
+irq_trap:   jmp i_trap                               ; passo-a-passo (TF)
+i_nmi:      #2 -> TMPC, word
+            jmp int_comum
+i_trap:     #1 -> TMPC, word
+            jmp int_comum
+
+; =============================================================================
+;  Cálculo do endereço efetivo. O loader chama estas rotinas (via Translation
+;  ROM) antes da rotina da instrução quando há operando em memória. Deixam o
+;  EA em IND. O segmento padrão (SS para BP, senão DS) é decidido em hardware.
+; =============================================================================
+ea_bx_si:   BX -> TMPA, word
+            SI -> TMPB, word, jmp ea_soma
+ea_bx_di:   BX -> TMPA, word
+            DI -> TMPB, word, jmp ea_soma
+ea_bp_si:   BP -> TMPA, word
+            SI -> TMPB, word, jmp ea_soma
+ea_bp_di:   BP -> TMPA, word
+            DI -> TMPB, word, jmp ea_soma
+ea_si:      SI -> TMPA, word, jmp ea_desl
+ea_di:      DI -> TMPA, word, jmp ea_desl
+ea_bp:      BP -> TMPA, word, jmp ea_desl
+ea_bx:      BX -> TMPA, word, jmp ea_desl
+ea_direto:  Q -> TMPBL
+            Q -> TMPBH
+            TMPB -> IND, word, ret
+ea_soma:    alu ADD, SIGMA -> TMPA, word
+ea_desl:    jmp ea_d8 if MOD1
+            jmp ea_d16 if MOD2
+            TMPA -> IND, word, ret
+ea_d8:      SQ -> TMPB, word
+            alu ADD, SIGMA -> IND, word, ret
+ea_d16:     Q -> TMPBL
+            Q -> TMPBH
+            alu ADD, SIGMA -> IND, word, ret
+
+; =============================================================================
+;  Sub-rotinas comuns
+; =============================================================================
+; push: grava OPR em SS:(SP-2) e atualiza SP
+push:       SP -> IND, word
+            ind-, word
+            IND -> SP, word, wr SS, ret
+push_rni:   SP -> IND, word
+            ind-, word
+            IND -> SP, word, wr SS, rni
+; pop: lê SS:SP para OPR e atualiza SP
+pop:        SP -> IND, word
+            rd SS, word, ind+
+            IND -> SP, word, ret
+; CX <- CX - 1 (sem flags)
+cx_dec:     CX -> TMPA, word
+            alu DEC, SIGMA -> CX, word, ret
+; IP <- IP + TMPB (desvio relativo)
+jrel:       IP -> TMPA, word
+            alu ADD, SIGMA -> IP, word, rni
+; interrupção: TMPC = número do vetor
+int_comum:  FLAGS -> OPR, word, call push
+            CS -> OPR, word, clit, call push
+            IP -> OPR, word, call push
+            TMPC -> TMPA, word
+            TMPC -> TMPB, word
+            alu ADD, SIGMA -> TMPA, word          ; 2n
+            TMPA -> TMPB, word
+            alu ADD, SIGMA -> IND, word           ; 4n
+            rd ZERO, word, ind+, OPR -> TMPB      ; novo IP
+            rd ZERO, word, OPR -> CS              ; novo CS
+            TMPB -> IP, word, rni
+; erro de divisão (INT 0). No 8086 o IP empilhado é o da instrução seguinte.
+div0:       #0 -> TMPC, word
+            jmp int_comum
+; interrupção pendente durante REP: volta o IP para o prefixo e sai
+rep_int:    IP -> TMPA, word
+            #2 -> TMPB, word
+            alu SUB, SIGMA -> IP, word, rni
+
+; =============================================================================
+;  Aritmética e lógica: ADD OR ADC SBB AND SUB XOR CMP (a operação é X)
+; =============================================================================
+.dispatch 00-03 08-0B 10-13 18-1B 20-23 28-2B 30-33 38-3B  alu_rm
+alu_rm:     rdrm, jmp alu_reg_rm if OPB1          ; bit d=1: destino é o reg
+            R -> TMPA
+            M -> TMPB, jmp alu_rm_cmp if XCMP
+            alu XI, F, SIGMA -> R
+            wrrm, rni
+alu_rm_cmp: alu XI, F, rni
+alu_reg_rm: M -> TMPA
+            R -> TMPB, jmp alu_rm_cmp if XCMP
+            alu XI, F, SIGMA -> M, rni
+
+.dispatch 04-05 0C-0D 14-15 1C-1D 24-25 2C-2D 34-35 3C-3D  alu_acc
+alu_acc:    AX -> TMPA
+            Q -> TMPBL, jmp alu_acc2 ifn W
+            Q -> TMPBH
+alu_acc2:   jmp alu_rm_cmp if XCMP
+            alu XI, F, SIGMA -> AX, rni
+
+.dispatch 80-83  grp1
+grp1:       rdrm, R -> TMPA, jmp grp1_b ifn W
+            jmp grp1_s if OPB1                    ; 83: imm8 com sinal
+            Q -> TMPBL
+            Q -> TMPBH, jmp grp1_op
+grp1_s:     SQ -> TMPB, word, jmp grp1_op
+grp1_b:     Q -> TMPBL
+grp1_op:    jmp alu_rm_cmp if XCMP
+            alu XI, F, SIGMA -> R
+            wrrm, rni
+
+.dispatch 84-85  test_rm
+test_rm:    rdrm, R -> TMPA
+            M -> TMPB
+            alu AND, F, rni
+
+.dispatch A8-A9  test_acc
+test_acc:   AX -> TMPA
+            Q -> TMPBL, jmp test_acc2 ifn W
+            Q -> TMPBH
+test_acc2:  alu AND, F, rni
+
+.dispatch 40-47  inc_r
+inc_r:      N -> TMPA, word
+            alu INC, F, SIGMA -> N, word, rni
+.dispatch 48-4F  dec_r
+dec_r:      N -> TMPA, word
+            alu DEC, F, SIGMA -> N, word, rni
+
+.dispatch FE/0 FF/0  inc_rm
+inc_rm:     rdrm, R -> TMPA
+            alu INC, F, SIGMA -> R
+            wrrm, rni
+.dispatch FE/1 FF/1  dec_rm
+dec_rm:     rdrm, R -> TMPA
+            alu DEC, F, SIGMA -> R
+            wrrm, rni
+
+.dispatch F6/0 F6/1 F7/0 F7/1  test_imm
+test_imm:   rdrm, R -> TMPA
+            Q -> TMPBL, jmp test_imm2 ifn W
+            Q -> TMPBH
+test_imm2:  alu AND, F, rni
+.dispatch F6/2 F7/2  not_rm
+not_rm:     rdrm, R -> TMPA
+            alu NOT, SIGMA -> R
+            wrrm, rni
+.dispatch F6/3 F7/3  neg_rm
+neg_rm:     rdrm, R -> TMPA
+            alu NEG, F, SIGMA -> R
+            wrrm, rni
+
+; ---- deslocamentos e rotações (a operação vem do campo reg = X) ----
+.dispatch D0-D3  shift
+shift:      rdrm, R -> TMPA, jmp shift_cl if OPB1
+            alu XS, F, SIGMA -> R
+            wrrm, rni
+shift_cl:   CL -> CNT                             ; o 8086 não mascara CL
+            rni if CNTZ
+shift_lp:   alu XS, F, SIGMA -> TMPA, cntdec
+            jmp shift_lp ifn CNTZ
+            TMPA -> R
+            wrrm, rni
+
+; ---- ajustes decimais ----
+.dispatch 27  daa
+daa:        AL -> TMPA
+            alu DAA, F, SIGMA -> AL, rni
+.dispatch 2F  das
+das:        AL -> TMPA
+            alu DAS, F, SIGMA -> AL, rni
+.dispatch 37  aaa
+aaa:        AL -> TMPA
+            alu AAA, F, SIGMA -> AL
+            rni ifn AF
+            AH -> TMPA
+            alu INC, SIGMA -> AH, rni
+.dispatch 3F  aas
+aas:        AL -> TMPA
+            alu AAS, F, SIGMA -> AL
+            rni ifn AF
+            AH -> TMPA
+            alu DEC, SIGMA -> AH, rni
+.dispatch D4  aam
+aam:        Q -> TMPB                             ; divisor
+            #0 -> TMPA
+            AL -> TMPC
+            alu SUB, F, byte                      ; CF=1 se divisor ≠ 0
+            jmp div0 ifn CF
+            cntw, byte
+aam_lp:     alu DIVS, SIGMA -> TMPA, byte, cntdec
+            jmp aam_lp ifn CNTZ
+            TMPC -> AH                            ; quociente
+            TMPA -> AL                            ; resto
+            TMPA -> TMPB, word
+            alu OR, F, byte, rni                  ; SF ZF PF do AL
+.dispatch D5  aad
+aad:        Q -> TMPB                             ; multiplicador
+            AH -> TMPC
+            #0 -> TMPA, cntw, byte
+aad_lp:     alu MULS, SIGMA -> TMPA, byte, cntdec
+            jmp aad_lp ifn CNTZ
+            TMPC -> TMPB, word                    ; byte baixo de AH*imm
+            AL -> TMPA
+            alu ADD, F, SIGMA -> AL
+            #0 -> AH, rni
+.dispatch 98  cbw
+cbw:        AL -> TMPA
+            alu SEXT, SIGMA -> AH, rni
+.dispatch 99  cwd
+cwd:        AX -> TMPA, word
+            alu SEXT, SIGMA -> DX, word, rni
+.dispatch D6  salc
+salc:       jmp salc1 if CF                       ; não documentada: AL = CF ? FF : 00
+            #0 -> AL, rni
+salc1:      ONES -> AL, rni
+
+; ---- multiplicação e divisão (laços de soma/subtração e deslocamento) ----
+.dispatch F6/4 F7/4  mul
+mul:        rdrm, R -> TMPB                       ; multiplicando
+            AX -> TMPC                            ; multiplicador (AL ou AX)
+            #0 -> TMPA, cntw
+mul_lp:     alu MULS, SIGMA -> TMPA, cntdec       ; TMPA:TMPC = produto
+            jmp mul_lp ifn CNTZ
+            TMPC -> AX
+            jmp mul_w if W
+            TMPA -> AH, jmp mul_fl
+mul_w:      TMPA -> DX, word
+mul_fl:     #0 -> TMPB, word
+            alu NEF, F, rni                       ; CF = OF = (parte alta ≠ 0)
+
+.dispatch F6/5 F7/5  imul
+imul:       rdrm, R -> TMPA, clrsgn
+            jmp imul1 ifn ANEG
+            alu NEG, SIGMA -> TMPA, tgl1
+imul1:      TMPA -> TMPB, word
+            AX -> TMPA
+            jmp imul2 ifn ANEG
+            alu NEG, SIGMA -> TMPA, tgl1
+imul2:      TMPA -> TMPC, word
+            #0 -> TMPA, cntw
+imul_lp:    alu MULS, SIGMA -> TMPA, cntdec
+            jmp imul_lp ifn CNTZ
+            jmp imul3 ifn SGN1
+            TMPA -> TMPB, word                    ; nega o produto duplo
+            TMPC -> TMPA, word
+            alu NEG, F, SIGMA -> TMPC             ; baixa; CF = (baixa ≠ 0)
+            #0 -> TMPA, word
+            alu SBB, F, SIGMA -> TMPA             ; alta = 0 - alta - CF
+imul3:      TMPC -> AX
+            jmp imul_w if W
+            TMPA -> AH, jmp imul_fl
+imul_w:     TMPA -> DX, word
+imul_fl:    TMPA -> TMPB, word
+            TMPC -> TMPA, word
+            alu SEXT, SIGMA -> TMPA               ; extensão do sinal da parte baixa
+            alu NEF, F, rni                       ; CF = OF = (alta ≠ extensão)
+
+.dispatch F6/6 F7/6  div
+div:        rdrm, R -> TMPB                       ; divisor
+            jmp div_w if W
+            AH -> TMPA
+            AL -> TMPC, jmp div_go
+div_w:      DX -> TMPA, word
+            AX -> TMPC, word
+div_go:     alu SUB, F                            ; CF=1 se alta < divisor
+            jmp div0 ifn CF                       ; senão o quociente não cabe
+            cntw
+div_lp:     alu DIVS, SIGMA -> TMPA, cntdec       ; TMPA = resto, TMPC = quociente
+            jmp div_lp ifn CNTZ
+            TMPC -> AX
+            jmp div_w2 if W
+            TMPA -> AH, rni
+div_w2:     TMPA -> DX, word, rni
+
+.dispatch F6/7 F7/7  idiv
+idiv:       rdrm, R -> TMPB, clrsgn
+            jmp idiv_w if W
+            AH -> TMPA
+            AL -> TMPC, jmp idiv1
+idiv_w:     DX -> TMPA, word
+            AX -> TMPC, word
+idiv1:      jmp idiv2 ifn ANEG                    ; dividendo negativo?
+            TMPB -> OPR, word, tgl12              ; quociente e resto trocam de sinal
+            TMPA -> TMPB, word
+            TMPC -> TMPA, word
+            alu NEG, F, SIGMA -> TMPC
+            #0 -> TMPA, word
+            alu SBB, F, SIGMA -> TMPA
+            OPR -> TMPB, word
+idiv2:      jmp idiv3 ifn BNEG                    ; divisor negativo?
+            TMPA -> OPR, word, tgl1
+            TMPB -> TMPA, word
+            alu NEG, SIGMA -> TMPB
+            OPR -> TMPA, word
+idiv3:      alu SUB, F
+            jmp div0 ifn CF
+            cntw
+idiv_lp:    alu DIVS, SIGMA -> TMPA, cntdec
+            jmp idiv_lp ifn CNTZ
+            jmp div0 if CNEG                      ; |quociente| ≥ 2^(n-1): erro (até -2^(n-1))
+            jmp idiv4 ifn REP                     ; peculiaridade do 8086: REP inverte
+            tgl1                                  ; o sinal do quociente
+idiv4:      jmp idiv5 ifn SGN1
+            TMPA -> OPR, word
+            TMPC -> TMPA, word
+            alu NEG, SIGMA -> TMPC
+            OPR -> TMPA, word
+idiv5:      jmp idiv6 ifn SGN2
+            alu NEG, SIGMA -> TMPA
+idiv6:      TMPC -> AX
+            jmp idiv_w2 if W
+            TMPA -> AH, rni
+idiv_w2:    TMPA -> DX, word, rni
+
+; =============================================================================
+;  Transferência de dados
+; =============================================================================
+.dispatch 88-89  mov_rm_r
+mov_rm_r:   M -> R
+            wrrm, rni
+.dispatch 8A-8B  mov_r_rm
+mov_r_rm:   rdrm, R -> M, rni
+.dispatch 8C  mov_rm_sr
+mov_rm_sr:  SM -> R, word
+            wrrm, word, rni
+.dispatch 8E  mov_sr_rm
+mov_sr_rm:  rdrm, word, R -> SM, rni
+.dispatch 8D  lea
+lea:        IND -> M, word, rni
+.dispatch C4  les
+les:        rd DD, word, ind+, OPR -> M
+            rd DD, word, OPR -> ES, rni
+.dispatch C5  lds
+lds:        rd DD, word, ind+, OPR -> M
+            rd DD, word, OPR -> DS, rni
+.dispatch C6-C7  mov_rm_imm
+mov_rm_imm: Q -> TMPBL, jmp mov_rm_im2 ifn W
+            Q -> TMPBH
+mov_rm_im2: TMPB -> R
+            wrrm, rni
+.dispatch B0-BF  mov_r_imm
+mov_r_imm:  Q -> TMPBL, jmp mov_r_im2 ifn W
+            Q -> TMPBH
+mov_r_im2:  TMPB -> N, rni
+.dispatch A0-A1  mov_acc_m
+mov_acc_m:  Q -> TMPBL
+            Q -> TMPBH
+            TMPB -> IND, word
+            rd DD, OPR -> AX, rni
+.dispatch A2-A3  mov_m_acc
+mov_m_acc:  Q -> TMPBL
+            Q -> TMPBH
+            TMPB -> IND, word
+            AX -> OPR
+            wr DD, rni
+.dispatch 86-87  xchg_rm
+xchg_rm:    rdrm, R -> TMPA
+            M -> TMPB
+            TMPA -> M
+            TMPB -> R
+            wrrm, rni
+.dispatch 90-97  xchg_ax
+xchg_ax:    AX -> TMPA, word
+            N -> AX, word
+            TMPA -> N, word, rni
+.dispatch D7  xlat
+xlat:       BX -> TMPA, word
+            AL -> TMPB
+            alu ADD, SIGMA -> IND, word
+            rd DD, byte, OPR -> AL, rni
+.dispatch 9E  sahf
+sahf:       AH -> FLAGSL, rni
+.dispatch 9F  lahf
+lahf:       FLAGS -> AH, rni
+
+; ---- pilha ----
+.dispatch 50-57  push_r
+push_r:     SP -> IND, word
+            ind-, word
+            IND -> SP, word
+            N -> OPR, word                        ; PUSH SP empilha o SP já decrementado
+            wr SS, word, rni
+.dispatch 58-5F  pop_r
+pop_r:      call pop
+            OPR -> N, word, rni
+.dispatch 06 0E 16 1E  push_seg
+push_seg:   SN -> OPR, word, jmp push_rni
+.dispatch 07 0F 17 1F  pop_seg
+pop_seg:    call pop
+            OPR -> SN, word, rni
+.dispatch 8F/*  pop_rm
+pop_rm:     IND -> TMPB, word                     ; guarda o EA
+            call pop
+            TMPB -> IND, word
+            OPR -> R, word
+            wrrm, word, rni
+.dispatch FF/6 FF/7 FE/6 FE/7  push_rm
+push_rm:    rdrm, word, R -> OPR, jmp push_rni
+.dispatch 9C  pushf
+pushf:      FLAGS -> OPR, word, jmp push_rni
+.dispatch 9D  popf
+popf:       call pop
+            OPR -> FLAGS, word, rni
+
+; =============================================================================
+;  Desvios
+; =============================================================================
+.dispatch 60-7F  jcc                              ; 60-6F são apelidos no 8086
+jcc:        SQ -> TMPB, word, jmp jrel if JCC
+            rni
+.dispatch EB  jmp_rel8
+jmp_rel8:   SQ -> TMPB, word, jmp jrel
+.dispatch E9  jmp_rel16
+jmp_rel16:  Q -> TMPBL
+            Q -> TMPBH, jmp jrel
+.dispatch EA  jmp_far
+jmp_far:    Q -> TMPBL
+            Q -> TMPBH
+            Q -> TMPAL
+            Q -> TMPAH
+            TMPA -> CS, word
+            TMPB -> IP, word, rni
+.dispatch FF/4 FE/4  jmp_rm
+jmp_rm:     rdrm, word, R -> IP, rni
+.dispatch FF/5 FE/5  jmpf_m
+jmpf_m:     rd DD, word, ind+, OPR -> TMPB
+            rd DD, word, OPR -> CS
+            TMPB -> IP, word, rni
+.dispatch E8  call_rel
+call_rel:   Q -> TMPBL
+            Q -> TMPBH
+            IP -> OPR, word, call push
+            jmp jrel
+.dispatch 9A  call_far
+call_far:   Q -> TMPBL
+            Q -> TMPBH
+            Q -> TMPAL
+            Q -> TMPAH
+            CS -> OPR, word, call push
+            IP -> OPR, word, call push
+            TMPA -> CS, word
+            TMPB -> IP, word, rni
+.dispatch FF/2 FE/2  call_rm
+call_rm:    rdrm, word, R -> TMPB
+            IP -> OPR, word, call push
+            TMPB -> IP, word, rni
+.dispatch FF/3 FE/3  callf_m
+callf_m:    rd DD, word, ind+, OPR -> TMPB
+            rd DD, word, OPR -> TMPA
+            CS -> OPR, word, call push
+            IP -> OPR, word, call push
+            TMPA -> CS, word
+            TMPB -> IP, word, rni
+.dispatch C0 C2  ret_imm                          ; C0 = apelido no 8086
+ret_imm:    Q -> TMPBL
+            Q -> TMPBH
+            call pop
+            OPR -> IP, word
+            SP -> TMPA, word
+            alu ADD, SIGMA -> SP, word, rni
+.dispatch C1 C3  ret_near
+ret_near:   call pop
+            OPR -> IP, word, rni
+.dispatch C8 CA  retf_imm
+retf_imm:   Q -> TMPBL
+            Q -> TMPBH
+            call pop
+            OPR -> TMPA, word
+            call pop
+            OPR -> CS, word
+            TMPA -> IP, word
+            SP -> TMPA, word
+            alu ADD, SIGMA -> SP, word, rni
+.dispatch C9 CB  retf
+retf:       call pop
+            OPR -> TMPA, word
+            call pop
+            OPR -> CS, word
+            TMPA -> IP, word, rni
+.dispatch E0  loopnz
+loopnz:     SQ -> TMPB, word
+            call cx_dec
+            rni if CXZ
+            rni if ZF
+            jmp jrel
+.dispatch E1  loopz
+loopz:      SQ -> TMPB, word
+            call cx_dec
+            rni if CXZ
+            rni ifn ZF
+            jmp jrel
+.dispatch E2  loop
+loop:       SQ -> TMPB, word
+            call cx_dec
+            rni if CXZ
+            jmp jrel
+.dispatch E3  jcxz
+jcxz:       SQ -> TMPB, word, jmp jrel if CXZ
+            rni
+
+; ---- interrupções ----
+.dispatch CC  int3
+int3:       #3 -> TMPC, word
+            jmp int_comum
+.dispatch CD  int_n
+int_n:      Q -> TMPC, jmp int_comum
+.dispatch CE  into
+into:       rni ifn OF
+            #4 -> TMPC, word
+            jmp int_comum
+.dispatch CF  iret
+iret:       call pop
+            OPR -> TMPA, word
+            call pop
+            OPR -> CS, word
+            call pop
+            OPR -> FLAGS, word
+            TMPA -> IP, word, rni
+
+; =============================================================================
+;  Instruções de string (com ou sem REP)
+; =============================================================================
+.dispatch A4-A5  movs
+movs:       jmp movs_rep if REP
+            call movs_1
+            rni
+movs_rep:   rni if CXZ
+            call movs_1
+            call cx_dec
+            rni if CXZ
+            jmp movs_rep ifn INTPEND
+            jmp rep_int
+movs_1:     SI -> IND, word
+            rd DD, indd
+            IND -> SI, word
+            DI -> IND, word
+            wr ES, indd
+            IND -> DI, word, ret
+
+.dispatch A6-A7  cmps
+cmps:       jmp cmps_rep if REP
+            call cmps_1
+            rni
+cmps_rep:   rni if CXZ
+            call cmps_1
+            call cx_dec
+            rni if CXZ
+            rni if REPSTOP
+            jmp cmps_rep ifn INTPEND
+            jmp rep_int
+cmps_1:     SI -> IND, word
+            rd DD, indd, OPR -> TMPA
+            IND -> SI, word
+            DI -> IND, word
+            rd ES, indd, OPR -> TMPB
+            IND -> DI, word
+            alu CMP, F, ret
+
+.dispatch AA-AB  stos
+stos:       jmp stos_rep if REP
+            call stos_1
+            rni
+stos_rep:   rni if CXZ
+            call stos_1
+            call cx_dec
+            rni if CXZ
+            jmp stos_rep ifn INTPEND
+            jmp rep_int
+stos_1:     DI -> IND, word
+            AX -> OPR
+            wr ES, indd
+            IND -> DI, word, ret
+
+.dispatch AC-AD  lods
+lods:       jmp lods_rep if REP
+            call lods_1
+            rni
+lods_rep:   rni if CXZ
+            call lods_1
+            call cx_dec
+            rni if CXZ
+            jmp lods_rep ifn INTPEND
+            jmp rep_int
+lods_1:     SI -> IND, word
+            rd DD, indd, OPR -> AX
+            IND -> SI, word, ret
+
+.dispatch AE-AF  scas
+scas:       jmp scas_rep if REP
+            call scas_1
+            rni
+scas_rep:   rni if CXZ
+            call scas_1
+            call cx_dec
+            rni if CXZ
+            rni if REPSTOP
+            jmp scas_rep ifn INTPEND
+            jmp rep_int
+scas_1:     AX -> TMPA
+            DI -> IND, word
+            rd ES, indd, OPR -> TMPB
+            IND -> DI, word
+            alu CMP, F, ret
+
+; =============================================================================
+;  Entrada e saída
+; =============================================================================
+.dispatch E4-E5  in_imm
+in_imm:     Q -> IND, word
+            in, OPR -> AX, rni
+.dispatch E6-E7  out_imm
+out_imm:    Q -> IND, word
+            AX -> OPR
+            out, rni
+.dispatch EC-ED  in_dx
+in_dx:      DX -> IND, word
+            in, OPR -> AX, rni
+.dispatch EE-EF  out_dx
+out_dx:     DX -> IND, word
+            AX -> OPR
+            out, rni
+
+; =============================================================================
+;  Controle do processador
+; =============================================================================
+.dispatch F4  hlt
+hlt:        hlt, rni
+.dispatch F5  cmc
+cmc:        cmc, rni
+.dispatch F8  clc
+clc:        clc, rni
+.dispatch F9  stc
+stc:        stc, rni
+.dispatch FA  cli
+cli:        cli, rni
+.dispatch FB  sti
+sti:        sti, rni
+.dispatch FC  cld
+cld:        cld, rni
+.dispatch FD  std
+std:        std, rni
+.dispatch 9B  wait                                ; o pino TEST não é modelado
+wait:       rni
+.dispatch D8-DF  esc                              ; coprocessador: só lê o operando
+esc:        rdrm, word, rni
+.dispatch 26 2E 36 3E F0-F3  nada                 ; prefixos (tratados pelo loader)

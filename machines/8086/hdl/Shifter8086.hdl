@@ -1,0 +1,45 @@
+// Computador 8086 -- camada 2 (aritmética)
+/**
+ * Deslocamento/rotação de 1 posição, em 8 bits (byte=1) ou 16 bits.
+ * kind (= campo reg do ModR/M dos opcodes D0-D3):
+ *   0 ROL  1 ROR  2 RCL  3 RCR  4 SHL  5 SHR  6 SETMO  7 SAR
+ * Os kind ímpares deslocam para a direita, os pares para a esquerda.
+ * O bit que entra ("fill") é:
+ *   ROL: o bit mais alto   ROR: o bit 0      RCL/RCR: cfIn
+ *   SHL/SHR: 0             SAR: o bit mais alto (mantém o sinal)
+ * SETMO (não documentada) devolve todos os bits em 1.
+ * Flags: cf = bit que saiu; of = mudança do bit de sinal
+ *   esquerda: of = msb xor (msb-1)     direita: of = novo msb xor msb antigo
+ * Em modo byte o byte alto da saída é 0.
+ */
+CHIP Shifter8086 {
+    IN a[16], kind[3], byte, cfIn;
+    OUT out[16], cf, of;
+
+    PARTS:
+    Mux(a=a[15], b=a[7], sel=byte, out=msb);
+    Mux(a=a[14], b=a[6], sel=byte, out=msb2);
+    Mux8Way(a=msb, b=a[0], c=cfIn, d=cfIn, e=false, f=false, g=false, h=msb,
+            sel=kind, out=fill);
+    // bit 7 da direita: em byte recebe o fill; em word recebe o bit 8
+    Mux(a=a[8], b=fill, sel=byte, out=r7);
+    // esquerda (a) ou direita (b)
+    Mux16(a[0]=fill, a[1..15]=a[0..14],
+          b[0..6]=a[1..7], b[7]=r7, b[8..14]=a[9..15], b[15]=fill,
+          sel=kind[0], out=sh);
+    // SETMO = kind 110
+    Not(in=kind[0], out=nk0);
+    And(a=kind[2], b=kind[1], out=k21);
+    And(a=k21, b=nk0, out=setmo);
+    Not(in=setmo, out=nsetmo);
+    Mux16(a=sh, b=true, sel=setmo, out[0..7]=resLo, out[8..15]=resHi);
+    Mux16(a[0..7]=resLo, a[8..15]=resHi, b[0..7]=resLo, b[8..15]=false,
+          sel=byte, out=out);
+    // flags
+    Mux(a=msb, b=a[0], sel=kind[0], out=cfRaw);
+    And(a=cfRaw, b=nsetmo, out=cf);
+    Xor(a=msb, b=msb2, out=ofLeft);
+    Xor(a=fill, b=msb, out=ofRight);
+    Mux(a=ofLeft, b=ofRight, sel=kind[0], out=ofRaw);
+    And(a=ofRaw, b=nsetmo, out=of);
+}

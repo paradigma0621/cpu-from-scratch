@@ -1,0 +1,80 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Controlador de interrupções, inspirado no 8259 (simplificado).
+ *   irq[8]  linhas de interrupção (atendidas na borda de subida)
+ *   IRR     pedidos pendentes        IMR  máscara (porta 21h, lê e escreve)
+ *   ISR     interrupção em serviço (sem aninhamento: uma por vez)
+ *   intr    = existe pedido pendente não mascarado e nada em serviço
+ * Reconhecimento: no 1º ciclo INTA da CPU, o pedido de maior prioridade
+ * (menor número) passa do IRR para o ISR; no 2º ciclo a CPU lê o vetor
+ * vector = 08h + n (como no PC IBM: IRQ0 = INT 8).
+ * EOI: escrever qualquer valor na porta 20h encerra a interrupção em serviço.
+ *   sel  esta é a porta acessada (20h/21h)    a0  bit 0 do endereço
+ *   wr   escrita (pulso)                       data  byte escrito
+ *   dataOut  byte lido (IMR na porta 21h; 0 na 20h)
+ */
+CHIP PIC8259 {
+    IN irq[8], sel, a0, wr, data[8], inta, reset;
+    OUT intr, vector[8], dataOut[8];
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    // ---- bordas de subida das linhas ----
+    Register8(in=irq, load=true, out=prev);
+    Not16(in[0..7]=prev, out[0..7]=nprev);
+    And16(a[0..7]=irq, b[0..7]=nprev, out[0..7]=rise);
+
+    // ---- escolha do pedido de maior prioridade (IRR & ~IMR) ----
+    Not16(in[0..7]=imr, out[0..7]=nimr);
+    And16(a[0..7]=irr, b[0..7]=nimr, out[0..7]=req,
+          out[0]=r0, out[1]=r1, out[2]=r2, out[3]=r3, out[4]=r4, out[5]=r5, out[6]=r6, out[7]=r7);
+    Or8Way(in=req, out=anyReq);
+    Or8Way(in=isr, out=anyIsr);
+    Not(in=anyIsr, out=free);
+    And(a=anyReq, b=free, out=intr, out=intrI);
+    // um-quente do de maior prioridade: g_k = r_k e nenhum r_j (j<k)
+    Not(in=r0, out=n0);
+    And(a=r1, b=n0, out=g1);
+    Or(a=r0, b=r1, out=o1);  Not(in=o1, out=no1);  And(a=r2, b=no1, out=g2);
+    Or(a=o1, b=r2, out=o2);  Not(in=o2, out=no2);  And(a=r3, b=no2, out=g3);
+    Or(a=o2, b=r3, out=o3);  Not(in=o3, out=no3);  And(a=r4, b=no3, out=g4);
+    Or(a=o3, b=r4, out=o4);  Not(in=o4, out=no4);  And(a=r5, b=no4, out=g5);
+    Or(a=o4, b=r5, out=o5);  Not(in=o5, out=no5);  And(a=r6, b=no5, out=g6);
+    Or(a=o5, b=r6, out=o6);  Not(in=o6, out=no6);  And(a=r7, b=no6, out=g7);
+
+    // ---- reconhecimento (1º INTA): IRR -> ISR ----
+    And(a=inta, b=intrI, out=ack);
+    Mux16(a=false, b[0]=r0, b[1]=g1, b[2]=g2, b[3]=g3, b[4]=g4, b[5]=g5, b[6]=g6, b[7]=g7,
+          sel=ack, out[0..7]=ackBits);
+
+    // ---- escritas: IMR (21h) e EOI (20h) ----
+    And(a=sel, b=wr, out=selWr);
+    And(a=selWr, b=a0, out=wrIMR);
+    Not(in=a0, out=na0);
+    And(a=selWr, b=na0, out=eoi);
+
+    // IRR = (IRR | bordas) & ~reconhecido
+    Or16(a[0..7]=irr, b[0..7]=rise, out[0..7]=irr1);
+    Not16(in[0..7]=ackBits, out[0..7]=nAck);
+    And16(a[0..7]=irr1, b[0..7]=nAck, out[0..7]=irr2);
+    Mux16(a[0..7]=irr2, b=false, sel=reset, out[0..7]=irrN);
+    Register8(in=irrN, load=true, out=irr);
+    // ISR = (ISR | reconhecido), zerado no EOI
+    Or16(a[0..7]=isr, b[0..7]=ackBits, out[0..7]=isr1);
+    Or(a=eoi, b=reset, out=isrClr);
+    Mux16(a[0..7]=isr1, b=false, sel=isrClr, out[0..7]=isrN);
+    Register8(in=isrN, load=true, out=isr, out[1]=s1, out[2]=s2, out[3]=s3, out[4]=s4,
+              out[5]=s5, out[6]=s6, out[7]=s7);
+    // IMR (reset: tudo mascarado)
+    Mux16(a[0..7]=data, b=true, sel=reset, out[0..7]=imrN);
+    Or(a=wrIMR, b=reset, out=imrL);
+    Register8(in=imrN, load=imrL, out=imr, out=imrOut);
+
+    // ---- vetor: 08h + número da interrupção em serviço ----
+    Or(a=s1, b=s3, out=v0a);  Or(a=s5, b=s7, out=v0b);  Or(a=v0a, b=v0b, out=v0);
+    Or(a=s2, b=s3, out=v1a);  Or(a=s6, b=s7, out=v1b);  Or(a=v1a, b=v1b, out=v1);
+    Or(a=s4, b=s5, out=v2a);  Or(a=s6, b=s7, out=v2b);  Or(a=v2a, b=v2b, out=v2);
+    Or16(a[0]=v0, a[1]=v1, a[2]=v2, a[3]=true, b=false, out[0..7]=vector);
+
+    Mux16(a=false, b[0..7]=imrOut, sel=a0, out[0..7]=dataOut);
+}

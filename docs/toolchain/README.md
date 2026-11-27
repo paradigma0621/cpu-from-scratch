@@ -5,11 +5,13 @@ funcionando. Ao trocar de versão, atualize a tabela.
 
 | Ferramenta | Versão em uso | Usada por | Instalação |
 |---|---|---|---|
-| Java (OpenJDK) | 11 | ferramentas do nand2tetris (`machines/hack/tools`) | `sudo apt install openjdk-11-jre` |
-| OSS CAD Suite | 2026-11-12 | Hack FPGA: iverilog, verilator, yosys, nextpnr, openFPGALoader | ver abaixo |
+| Java (OpenJDK) | 11 | ferramentas do nand2tetris (`machines/hack/tools`), usadas pelo Hack e pelo 8086 | `sudo apt install openjdk-11-jre` |
+| OSS CAD Suite | 2026-11-12 | Hack FPGA: iverilog, verilator, yosys, nextpnr, openFPGALoader; 8086: iverilog | ver abaixo |
 | libsdl2 | — | Hack FPGA: `make sdl` (tela simulada) | `sudo apt install libsdl2-dev` |
-| Python 3 | — | Hack FPGA: `tools/hdl2v.py`, `sim/run_tests.py` | já vem no sistema |
-| Logisim Evolution | — | circuitos `.circ` | https://github.com/logisim-evolution/logisim-evolution/releases |
+| Python 3 | — | Hack FPGA: `tools/hdl2v.py`, `sim/run_tests.py`; 8086: todos os `tools/*.py` | já vem no sistema |
+| GNU binutils | — | 8086: `tools/monta.py` (`as`, `ld`, `objcopy`) | `sudo apt install binutils` |
+| Graphviz | — | 8086: `tools/diagrama.py` | `sudo apt install graphviz` |
+| Logisim Evolution | — | circuitos `.circ` (Hack e 8086) | https://github.com/logisim-evolution/logisim-evolution/releases |
 
 ## OSS CAD Suite
 

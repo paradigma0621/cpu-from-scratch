@@ -1,0 +1,25 @@
+// Computador 8086 -- camada 2 (aritmética)
+/**
+ * Incremento módulo 6 de um número de 3 bits (0..5): out = (in + 1) mod 6.
+ * Usado pelos ponteiros da fila de 6 bytes da BIU.
+ *   0->1 1->2 2->3 3->4 4->5 5->0
+ */
+CHIP Mod6Inc {
+    IN in[3];
+    OUT out[3];
+
+    PARTS:
+    // in == 5 (101)?
+    Not(in=in[1], out=n1);
+    And(a=in[0], b=in[2], out=b02);
+    And(a=b02, b=n1, out=is5);
+    Not(in=is5, out=not5);
+    // in + 1 (somador de 3 bits)
+    Not(in=in[0], out=s0);
+    Xor(a=in[1], b=in[0], out=s1);
+    And(a=in[0], b=in[1], out=c1);
+    Xor(a=in[2], b=c1, out=s2);
+    And(a=s0, b=not5, out=out[0]);
+    And(a=s1, b=not5, out=out[1]);
+    And(a=s2, b=not5, out=out[2]);
+}

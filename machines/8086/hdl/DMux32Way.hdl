@@ -1,0 +1,17 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Demultiplexador de 1 para 32: o<sel> = in, as demais saídas = 0.
+ * Com in=true é um decodificador de 5 bits (decodifica os campos da
+ * microinstrução).
+ */
+CHIP DMux32Way {
+    IN in, sel[5];
+    OUT o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14, o15, o16, o17, o18, o19, o20, o21, o22, o23, o24, o25, o26, o27, o28, o29, o30, o31;
+
+    PARTS:
+    DMux4Way(in=in, sel=sel[3..4], a=g0, b=g1, c=g2, d=g3);
+    DMux8Way(in=g0, sel=sel[0..2], a=o0, b=o1, c=o2, d=o3, e=o4, f=o5, g=o6, h=o7);
+    DMux8Way(in=g1, sel=sel[0..2], a=o8, b=o9, c=o10, d=o11, e=o12, f=o13, g=o14, h=o15);
+    DMux8Way(in=g2, sel=sel[0..2], a=o16, b=o17, c=o18, d=o19, e=o20, f=o21, g=o22, h=o23);
+    DMux8Way(in=g3, sel=sel[0..2], a=o24, b=o25, c=o26, d=o27, e=o28, f=o29, g=o30, h=o31);
+}

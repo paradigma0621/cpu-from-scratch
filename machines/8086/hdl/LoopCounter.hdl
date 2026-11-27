@@ -1,0 +1,23 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Contador de laço do microcódigo (8 bits), usado em MUL/DIV e nos
+ * deslocamentos por CL.
+ *   load   cnt <- in            loadW  cnt <- (word ? 16 : 8)
+ *   dec    cnt <- cnt - 1       zero = (cnt == 0)
+ */
+CHIP LoopCounter {
+    IN in[8], load, loadW, word, dec;
+    OUT zero;
+
+    PARTS:
+    Add16(a[0..7]=cnt, a[8..15]=false, b=true, out[0..7]=cntM1);
+    Not(in=word, out=nword);
+    Mux16(a[0..7]=cnt, b[0..7]=cntM1, sel=dec, out[0..7]=v1);
+    Mux16(a[0..7]=v1, b[3]=nword, b[4]=word, sel=loadW, out[0..7]=v2);
+    Mux16(a[0..7]=v2, b[0..7]=in, sel=load, out[0..7]=v3);
+    Or(a=load, b=loadW, out=l1);
+    Or(a=l1, b=dec, out=ld);
+    Register8(in=v3, load=ld, out=cnt, out=cntv);
+    Or8Way(in=cntv, out=nz);
+    Not(in=nz, out=zero);
+}

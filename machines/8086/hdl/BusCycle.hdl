@@ -1,0 +1,38 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Estado do barramento da BIU. Um ciclo de barramento passa por
+ * T1 T2 T3 [Tw...] T4; sem ciclo, a BIU fica em Ti (todos em 0).
+ *   T1  o endereço sai nos pinos (ALE)
+ *   T2  RD/WR ativos
+ *   T3  o dado é lido/gravado; com ready=0 fica em T3 (estado de espera Tw)
+ *   T4  fim do ciclo
+ * start   um ciclo começa no próximo clock (decidido por BusArbiter)
+ * startEU ... e é da EU (senão é pré-busca)    eu2 ... e é a 2ª metade
+ * curEU = o ciclo atual é da EU; part2 = é a segunda metade.
+ */
+CHIP BusCycle {
+    IN start, startEU, eu2, ready, reset;
+    OUT t1, t2, t3, t4, curEU, part2;
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    And(a=start, b=nreset, out=n1);
+    And(a=s1, b=nreset, out=n2);
+    Not(in=ready, out=nready);
+    And(a=s3, b=nready, out=wait);
+    Or(a=s2, b=wait, out=n3a);
+    And(a=n3a, b=nreset, out=n3);
+    And(a=s3, b=ready, out=n4a);
+    And(a=n4a, b=nreset, out=n4);
+    DFF(in=n1, out=s1, out=t1);
+    DFF(in=n2, out=s2, out=t2);
+    DFF(in=n3, out=s3, out=t3);
+    DFF(in=n4, out=t4);
+
+    Mux(a=cur, b=startEU, sel=start, out=curN);
+    And(a=curN, b=nreset, out=curR);
+    DFF(in=curR, out=cur, out=curEU);
+    Mux(a=p2, b=eu2, sel=start, out=p2N);
+    And(a=p2N, b=nreset, out=p2R);
+    DFF(in=p2R, out=p2, out=part2);
+}

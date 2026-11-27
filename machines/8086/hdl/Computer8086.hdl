@@ -1,0 +1,51 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Um computador completo com o 8086, no estilo de um PC IBM simplificado:
+ *   CPU8086       o processador
+ *   AddressLatch  guarda o endereço de cada ciclo (ALE)
+ *   Memory8086    1 MB: RAM em 00000-EFFFF, ROM (monitor) em F0000-FFFFF
+ *   IODecoder     decodifica as portas de E/S
+ *   PIC8259       interrupções (20h-21h): IRQ0 = temporizador, IRQ4 = serial
+ *   PIT8253       temporizador (40h-43h)
+ *   UART8250      porta serial COM1 (3F8h-3FFh): o console
+ * Pinos:
+ *   reset              reinicia (a CPU começa em FFFF:0000, dentro da ROM)
+ *   rxData/rxStrobe    byte recebido pela serial (o teclado do terminal)
+ *   txData/txStrobe    byte enviado pela serial (o que aparece no terminal)
+ * O programa da ROM é carregado no ROM32K (comando "ROM32K load" nos testes).
+ */
+CHIP Computer8086 {
+    IN reset, rxData[8], rxStrobe;
+    OUT txData[8], txStrobe;
+
+    PARTS:
+    CPU8086(dataIn=cpuIn, ready=true, intr=intr, nmi=false, reset=reset,
+            ad=ad, ad[0..7]=adLo, ahi=ahi, ale=ale, rd=rd, wr=wr, mio=mio, bhe=bhe, inta=inta);
+    AddressLatch(ad=ad, ahi=ahi, bhe=bhe, ale=ale,
+                 addr=addr, addr[0]=a0, addr[0..1]=a01, addr[0..2]=a012,
+                 addrHi=addrHi, bheL=bheL);
+
+    // ---- memória ----
+    And(a=wr, b=mio, out=memWrite);
+    Memory8086(addr=addr, addrHi=addrHi, bhe=bheL, in=ad, write=memWrite, out=memOut);
+
+    // ---- E/S ----
+    Not(in=mio, out=io);
+    And(a=wr, b=io, out=ioWr);
+    And(a=rd, b=io, out=ioRd);
+    IODecoder(port=addr, pic=pPic, pit=pPit, uart=pUart);
+    And(a=pPic, b=io, out=selPic);
+    And(a=pPit, b=io, out=selPit);
+    And(a=pUart, b=io, out=selUart);
+    PIC8259(irq[0]=timerIrq, irq[4]=uartIrq, sel=selPic, a0=a0, wr=ioWr, data=adLo,
+            inta=inta, reset=reset, intr=intr, vector=vector, dataOut=picOut);
+    PIT8253(sel=selPit, a=a01, wr=ioWr, data=adLo, reset=reset, out0=timerIrq);
+    UART8250(sel=selUart, a=a012, wr=ioWr, rd=ioRd, data=adLo, rxData=rxData,
+             rxStrobe=rxStrobe, reset=reset, dataOut=uartOut, txData=txData,
+             txStrobe=txStrobe, irq=uartIrq);
+    Or16(a[0..7]=picOut, b[0..7]=uartOut, out[0..7]=ioByte);
+
+    // ---- dado para a CPU: vetor (INTA), memória ou E/S (o byte nas duas metades) ----
+    Mux16(a[0..7]=ioByte, a[8..15]=ioByte, b=memOut, sel=mio, out=busData);
+    Mux16(a=busData, b[0..7]=vector, sel=inta, out=cpuIn);
+}

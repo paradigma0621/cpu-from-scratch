@@ -1,0 +1,47 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Temporizador, inspirado no canal 0 do 8253 (simplificado).
+ * Escrever na porta 40h duas vezes (byte baixo, depois o alto) define o
+ * valor de recarga N e (re)inicia a contagem; a porta 43h é ignorada.
+ * O contador desce 1 por clock; ao chegar a 1, recarrega com N e gera um
+ * pulso em out0 (ligado à IRQ0). N = 0 desliga o temporizador.
+ *   sel  porta 40h-43h acessada   a[2]  bits 1..0 do endereço
+ *   wr   escrita (pulso)          data  byte escrito
+ */
+CHIP PIT8253 {
+    IN sel, a[2], wr, data[8], reset;
+    OUT out0;
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    Or(a=a[0], b=a[1], out=aNz);
+    Not(in=aNz, out=port40);
+    And(a=sel, b=wr, out=selWr);
+    And(a=selWr, b=port40, out=wr40);
+    // primeiro ou segundo byte?
+    Not(in=hiNext, out=loNext);
+    And(a=wr40, b=loNext, out=wrLo);
+    And(a=wr40, b=hiNext, out=wrHi);
+    Xor(a=hiNext, b=wr40, out=tg1);
+    And(a=tg1, b=nreset, out=tgN);
+    DFF(in=tgN, out=hiNext);
+    Register8(in=data, load=wrLo, out=lowByte);
+    // recarga: completa ao escrever o byte alto
+    Mux16(a[0..7]=lowByte, a[8..15]=data, b=false, sel=reset, out=reloadN);
+    Or(a=wrHi, b=reset, out=reloadL);
+    Register(in=reloadN, load=reloadL, out=reload, out=reload2);
+    Mux16(a=reload, b=reloadN, sel=wrHi, out=newReload);   // ao escrever, já usa o valor novo
+    Or16Way(in=reload2, out=enabled);
+
+    // contador
+    Or16Way(in[1..15]=cnt1to15, in[0]=false, out=hiBits);
+    Not(in=hiBits, out=le1);                      // contador <= 1
+    And(a=le1, b=enabled, out=fire);
+    Or(a=fire, b=wrHi, out=doReload);
+    Add16(a=cnt, b=true, out=cntM1);
+    Mux16(a=cntM1, b=newReload, sel=doReload, out=c1);
+    Mux16(a=c1, b=false, sel=reset, out=cntN);
+    Register(in=cntN, load=true, out=cnt, out[1..15]=cnt1to15);
+    And(a=fire, b=nreset, out=fireN);
+    DFF(in=fireN, out=out0);
+}

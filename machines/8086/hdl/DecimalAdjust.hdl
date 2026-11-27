@@ -1,0 +1,37 @@
+// Computador 8086 -- camada 2 (aritmética)
+/**
+ * Calcula a correção dos ajustes decimais DAA/DAS/AAA/AAS a partir de AL.
+ *   lowAdj  = (AL & 0F) > 9  ou  AF          -> corrige o dígito baixo (6)
+ *   highAdj = AL > 99h       ou  CF          -> corrige o dígito alto (60h)
+ *             (só em DAA/DAS: ascii=0)
+ *   corr    = (highAdj ? 60h : 0) + (lowAdj ? 06h : 0)
+ * A ALU soma (DAA, AAA) ou subtrai (DAS, AAS) corr de AL.
+ * Peculiaridade do 8086 (medida no chip real; o manual da Intel descreve
+ * outra coisa): com AF=1 o limite do dígito alto é AL > 9Fh, não 99h.
+ */
+CHIP DecimalAdjust {
+    IN al[8], af, cf, ascii;
+    OUT corr[8], lowAdj, highAdj;
+
+    PARTS:
+    // dígito baixo > 9: bit3 & (bit2 | bit1)
+    Or(a=al[2], b=al[1], out=lo21);
+    And(a=al[3], b=lo21, out=loGt9);
+    Or(a=loGt9, b=af, out=lowAdj, out=lowA);
+    // AL > 99h: dígito alto > 9, ou alto == 9 e baixo > 9
+    Or(a=al[6], b=al[5], out=hi65);
+    And(a=al[7], b=hi65, out=hiGt9);
+    Not(in=al[6], out=n6);
+    Not(in=al[5], out=n5);
+    And(a=al[7], b=n6, out=h76);
+    And(a=n5, b=al[4], out=h54);
+    And(a=h76, b=h54, out=hiEq9);
+    And(a=hiEq9, b=loGt9, out=eq9gt9);
+    Or(a=hiGt9, b=eq9gt9, out=gt99);
+    Mux(a=gt99, b=hiGt9, sel=af, out=gtLim);       // AF=1: AL > 9Fh
+    Or(a=gtLim, b=cf, out=highRaw);
+    Not(in=ascii, out=decimal);
+    And(a=highRaw, b=decimal, out=highAdj, out=highA);
+    // correção: 0000 0110 e/ou 0110 0000
+    Or16(a[1]=lowA, a[2]=lowA, a[5]=highA, a[6]=highA, b=false, out[0..7]=corr);
+}

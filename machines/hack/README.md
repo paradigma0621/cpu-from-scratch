@@ -26,6 +26,10 @@ Verilog, também no FPGA Tang Nano 9K.
 | `programs/` | meus programas em assembly Hack |
 | `notes/` | notas de estudo |
 
+O [8086](../8086) reaproveita os `.hdl` dos projetos 1–3, o simulador em
+`tools/` e o tradutor `fpga/tools/hdl2v.py`. Mudar esses caminhos quebra os
+scripts de lá.
+
 ## Para executar
 
 Ver [`RUNBOOK.md`](RUNBOOK.md).

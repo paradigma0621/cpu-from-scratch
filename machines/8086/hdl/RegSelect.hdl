@@ -1,0 +1,53 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Traduz o código de fonte/destino de uma microinstrução (5 bits) para o
+ * registrador que ele designa (a EU usa dois: um para a fonte, outro para o
+ * destino). Códigos (os mesmos para fonte e destino):
+ *    1 M   registrador do campo reg do ModR/M
+ *    2 N   registrador dos bits 2..0 do opcode
+ *    3 R   registrador do campo r/m (só se mod=11; senão é o OPR)
+ *    4..11 AX CX DX BX SP BP SI DI (rnum = código - 4)
+ *   12 SM  segmento do campo reg     13 SN  segmento dos bits 4..3 do opcode
+ *   14..17 ES CS SS DS (segIdx = código - 14)
+ * isReg: o código é um registrador geral; isSeg: é um segmento;
+ * isROpr: é R com operando em memória (mod != 11).
+ */
+CHIP RegSelect {
+    IN code[5], mod3, reg[3], rm[3], op[8];
+    OUT rnum[3], isReg, segIdx[2], isSeg, isROpr;
+
+    PARTS:
+    DMux32Way(in=true, sel=code, o1=cM, o2=cN, o3=cR, o12=cSM, o13=cSN,
+              o14=c14, o15=c15, o16=c16, o17=c17);
+    // códigos 4..11: 001xx ou 010xx
+    Not(in=code[4], out=n4);
+    Not(in=code[3], out=n3);
+    And(a=n4, b=n3, out=top00);
+    And(a=top00, b=code[2], out=r4to7);
+    And(a=n4, b=code[3], out=top01);
+    Not(in=code[2], out=n2);
+    And(a=top01, b=n2, out=r8to11);
+    Or(a=r4to7, b=r8to11, out=fixedReg);
+    Not(in=code[2], out=fx2);
+
+    Mux16(a[0]=code[0], a[1]=code[1], a[2]=fx2, b[0..2]=reg, sel=cM, out[0..2]=s1);
+    Mux16(a[0..2]=s1, b[0..2]=op[0..2], sel=cN, out[0..2]=s2);
+    Mux16(a[0..2]=s2, b[0..2]=rm, sel=cR, out[0..2]=rnum);
+
+    And(a=cR, b=mod3, out=rReg);
+    Not(in=mod3, out=memOp);
+    And(a=cR, b=memOp, out=isROpr);
+    Or(a=cM, b=cN, out=mn);
+    Or(a=mn, b=rReg, out=mnr);
+    Or(a=mnr, b=fixedReg, out=isReg);
+
+    // segmento: códigos 14..17 -> índice = (código + 2) mod 4
+    Not(in=code[1], out=nc1);
+    Mux16(a[0]=code[0], a[1]=nc1, b[0..1]=reg[0..1], sel=cSM, out[0..1]=g1);
+    Mux16(a[0..1]=g1, b[0..1]=op[3..4], sel=cSN, out[0..1]=segIdx);
+    Or(a=cSM, b=cSN, out=smn);
+    Or(a=c14, b=c15, out=c1415);
+    Or(a=c16, b=c17, out=c1617);
+    Or(a=c1415, b=c1617, out=cFixedSeg);
+    Or(a=smn, b=cFixedSeg, out=isSeg);
+}

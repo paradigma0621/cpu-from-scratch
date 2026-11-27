@@ -1,0 +1,49 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Porta serial, inspirada no 8250 do PC (simplificada, sem divisores de
+ * baud rate: os bytes entram e saem prontos pelos pinos rx/tx).
+ * Registradores (porta = 3F8h + a):
+ *   a=0  leitura: RBR, o byte recebido (zera DR)   escrita: THR, envia o byte
+ *   a=1  IER: bit 0 = interrupção ao receber
+ *   a=5  LSR: bit 0 DR (há byte recebido), bit 5 THRE e bit 6 TEMT
+ *        (o transmissor está sempre livre)
+ * Pinos externos:
+ *   rxData/rxStrobe  um byte chega (rxStrobe por um clock)
+ *   txData/txStrobe  um byte sai (txStrobe por um clock)
+ *   irq = DR e IER[0]  (ligado à IRQ4, como a COM1)
+ */
+CHIP UART8250 {
+    IN sel, a[3], wr, rd, data[8], rxData[8], rxStrobe, reset;
+    OUT dataOut[8], txData[8], txStrobe, irq;
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    DMux8Way(in=sel, sel=a, a=s0, b=s1, f=s5);
+    And(a=s0, b=wr, out=wrTHR);
+    And(a=s1, b=wr, out=wrIER);
+    And(a=s0, b=rd, out=rdRBR);
+
+    // transmissão
+    Register8(in=data, load=wrTHR, out=txData);
+    And(a=wrTHR, b=nreset, out=txN);
+    DFF(in=txN, out=txStrobe);
+
+    // recepção
+    Register8(in=rxData, load=rxStrobe, out=rbr);
+    Not(in=rdRBR, out=nrd);
+    And(a=dr, b=nrd, out=drKeep);
+    Or(a=rxStrobe, b=drKeep, out=dr1);
+    And(a=dr1, b=nreset, out=drN);
+    DFF(in=drN, out=dr, out=drOut);
+
+    // IER
+    And(a=data[0], b=nreset, out=ier0N);
+    Or(a=wrIER, b=reset, out=ierL);
+    Bit(in=ier0N, load=ierL, out=ier0);
+    And(a=drOut, b=ier0, out=irq);
+
+    // leitura
+    Mux16(a=false, b[0..7]=rbr, sel=s0, out[0..7]=d1);
+    Mux16(a[0..7]=d1, b[0]=ier0, sel=s1, out[0..7]=d2);
+    Mux16(a[0..7]=d2, b[0]=drOut, b[5]=true, b[6]=true, sel=s5, out[0..7]=dataOut);
+}

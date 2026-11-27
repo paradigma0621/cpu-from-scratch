@@ -1,0 +1,29 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Registrador de 16 bits com escrita separada por byte:
+ *   se loadLo: out[0..7]  <- in[0..7]
+ *   se loadHi: out[8..15] <- in[8..15]
+ * (efeito no próximo ciclo, como o Register do nand2tetris)
+ */
+CHIP RegisterW {
+    IN in[16], loadLo, loadHi;
+    OUT out[16];
+
+    PARTS:
+    Bit(in=in[0], load=loadLo, out=out[0]);
+    Bit(in=in[1], load=loadLo, out=out[1]);
+    Bit(in=in[2], load=loadLo, out=out[2]);
+    Bit(in=in[3], load=loadLo, out=out[3]);
+    Bit(in=in[4], load=loadLo, out=out[4]);
+    Bit(in=in[5], load=loadLo, out=out[5]);
+    Bit(in=in[6], load=loadLo, out=out[6]);
+    Bit(in=in[7], load=loadLo, out=out[7]);
+    Bit(in=in[8], load=loadHi, out=out[8]);
+    Bit(in=in[9], load=loadHi, out=out[9]);
+    Bit(in=in[10], load=loadHi, out=out[10]);
+    Bit(in=in[11], load=loadHi, out=out[11]);
+    Bit(in=in[12], load=loadHi, out=out[12]);
+    Bit(in=in[13], load=loadHi, out=out[13]);
+    Bit(in=in[14], load=loadHi, out=out[14]);
+    Bit(in=in[15], load=loadHi, out=out[15]);
+}

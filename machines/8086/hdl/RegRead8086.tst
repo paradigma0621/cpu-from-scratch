@@ -1,0 +1,66 @@
+// Gerado por testes/gera_testes.py
+load RegRead8086.hdl,
+output-file RegRead8086.out,
+compare-to RegRead8086.cmp,
+output-list ax%X1.4.1 bx%X1.4.1 rsel%X1.1.1 rbyte%B1.1.1 out%X1.4.1;
+
+set ax %X36AA, set cx %X3CAB, set dx %XFF, set bx %X4D51, set sp %X8B3, set bp %X5873, set si %XDBCB, set di %XE439, set rsel %X3, set rbyte 0, eval, output;
+set ax %XFF, set cx %XEDBC, set dx %XE21A, set bx %X0, set sp %XCD3D, set bp %XC5BA, set si %XA314, set di %X2BF4, set rsel %X7, set rbyte 1, eval, output;
+set ax %XDC70, set cx %XD421, set dx %X7F7D, set bx %XBBE4, set sp %X7F, set bp %XD413, set si %X160F, set di %X7C27, set rsel %X4, set rbyte 0, eval, output;
+set ax %X5301, set cx %X80, set dx %X0, set bx %X668A, set sp %XC3CB, set bp %X33CE, set si %X64CE, set di %X19AE, set rsel %X1, set rbyte 0, eval, output;
+set ax %X525A, set cx %X8527, set dx %X6E38, set bx %XE780, set sp %XE237, set bp %XDE21, set si %X3528, set di %X8B8C, set rsel %X2, set rbyte 1, eval, output;
+set ax %X8D4F, set cx %X2062, set dx %X2C4D, set bx %XAD2A, set sp %XEA59, set bp %X9044, set si %X68C1, set di %X3A9, set rsel %X3, set rbyte 0, eval, output;
+set ax %XDAC, set cx %XFE60, set dx %X40F9, set bx %XEFBC, set sp %XCF1F, set bp %XCD5, set si %X636D, set di %X3C6D, set rsel %X7, set rbyte 0, eval, output;
+set ax %X5FB2, set cx %XCEB5, set dx %X4E6, set bx %X8616, set sp %X298F, set bp %XFC, set si %XABD9, set di %X5881, set rsel %X2, set rbyte 0, eval, output;
+set ax %XF27, set cx %XA81D, set dx %XB925, set bx %X814D, set sp %X2D88, set bp %X8000, set si %X582A, set di %X42BD, set rsel %X5, set rbyte 1, eval, output;
+set ax %XDA87, set cx %XD7DB, set dx %XDC05, set bx %X8919, set sp %X9ADA, set bp %XFFFF, set si %X8000, set di %XBCD5, set rsel %X7, set rbyte 1, eval, output;
+set ax %X42F1, set cx %X7F, set dx %X2F82, set bx %XB6D3, set sp %X33A7, set bp %XAB18, set si %XBAEF, set di %XC4BF, set rsel %X5, set rbyte 1, eval, output;
+set ax %XB8BB, set cx %XCD82, set dx %XFFAC, set bx %X142A, set sp %XB52B, set bp %XFF, set si %XDFC2, set di %X9A3C, set rsel %X2, set rbyte 0, eval, output;
+set ax %X3D9C, set cx %X5DA0, set dx %XA0CC, set bx %X170A, set sp %XFFFF, set bp %X8D7B, set si %X3DA8, set di %X2CE5, set rsel %X0, set rbyte 1, eval, output;
+set ax %XD65C, set cx %XE95B, set dx %X838C, set bx %X6ECE, set sp %X9577, set bp %XE1E6, set si %X944A, set di %X5DF7, set rsel %X0, set rbyte 0, eval, output;
+set ax %XC45A, set cx %XEFAE, set dx %X41CD, set bx %X4D0C, set sp %XE0F9, set bp %X35E7, set si %XA480, set di %X901F, set rsel %X3, set rbyte 0, eval, output;
+set ax %X3945, set cx %X6265, set dx %XC2CE, set bx %X35D1, set sp %X7FF1, set bp %X94AB, set si %X7D01, set di %XB035, set rsel %X3, set rbyte 1, eval, output;
+set ax %XFF00, set cx %XAEA, set dx %X1555, set bx %X1BFC, set sp %X8F03, set bp %X6DDD, set si %X85AE, set di %X87F5, set rsel %X0, set rbyte 0, eval, output;
+set ax %X1, set cx %XD90, set dx %X3322, set bx %X88C7, set sp %XB61F, set bp %X3C85, set si %XD78B, set di %X2AC3, set rsel %X3, set rbyte 1, eval, output;
+set ax %X1BE7, set cx %XFB90, set dx %X7986, set bx %X9CE, set sp %X4F0A, set bp %X3465, set si %XA4D, set di %X712B, set rsel %X1, set rbyte 0, eval, output;
+set ax %XD022, set cx %X48EC, set dx %XEEB2, set bx %X93BA, set sp %X8CEA, set bp %X0, set si %XAC98, set di %X43D7, set rsel %X5, set rbyte 1, eval, output;
+set ax %X4BDE, set cx %XCB55, set dx %XFFFF, set bx %XB09, set sp %X551C, set bp %X9F6B, set si %X656D, set di %XC79D, set rsel %X7, set rbyte 1, eval, output;
+set ax %XBCB4, set cx %X0, set dx %X8756, set bx %XDE9E, set sp %X80, set bp %X17B1, set si %XE350, set di %XA57F, set rsel %X4, set rbyte 1, eval, output;
+set ax %XA596, set cx %X7F, set dx %X6824, set bx %X850B, set sp %X8860, set bp %X8E2A, set si %X0, set di %X88C4, set rsel %X3, set rbyte 0, eval, output;
+set ax %X1456, set cx %XA4ED, set dx %X15A, set bx %X3C7F, set sp %X3D55, set bp %X8076, set si %XAA8C, set di %X7314, set rsel %X2, set rbyte 0, eval, output;
+set ax %X17C8, set cx %XEFCB, set dx %X47F4, set bx %X45A9, set sp %X5DBA, set bp %XCE2F, set si %X53DB, set di %X9878, set rsel %X1, set rbyte 1, eval, output;
+set ax %X666B, set cx %X1CAC, set dx %XCF53, set bx %X237F, set sp %X9B78, set bp %X631C, set si %X9E76, set di %X7060, set rsel %X4, set rbyte 1, eval, output;
+set ax %X3A41, set cx %X7FFF, set dx %X7F, set bx %X2209, set sp %XD6A5, set bp %X25AA, set si %X4D09, set di %XAF00, set rsel %X6, set rbyte 1, eval, output;
+set ax %XD592, set cx %X96F7, set dx %X1536, set bx %X1945, set sp %XB6C3, set bp %XADA5, set si %X704C, set di %X6CE4, set rsel %X5, set rbyte 0, eval, output;
+set ax %X9CD1, set cx %X3E60, set dx %XECAC, set bx %X7536, set sp %X32FC, set bp %X5515, set si %XF8DB, set di %XE142, set rsel %X5, set rbyte 0, eval, output;
+set ax %XBEB5, set cx %XE9D2, set dx %XFAB4, set bx %XEFF7, set sp %X3638, set bp %X3E9, set si %X3196, set di %X79DE, set rsel %X3, set rbyte 0, eval, output;
+set ax %XDC8F, set cx %XF7BE, set dx %X8000, set bx %X8033, set sp %X7FFF, set bp %XC8DE, set si %XB46B, set di %XF031, set rsel %X1, set rbyte 0, eval, output;
+set ax %X68F3, set cx %XCDA2, set dx %XC7C2, set bx %X10EA, set sp %XD27E, set bp %X4748, set si %XCE9F, set di %X1AB5, set rsel %X4, set rbyte 1, eval, output;
+set ax %X9CEB, set cx %X161, set dx %XA320, set bx %X7F, set sp %XE955, set bp %XE150, set si %X0, set di %XE448, set rsel %X2, set rbyte 1, eval, output;
+set ax %XCF7, set cx %X92D8, set dx %X92E6, set bx %X28, set sp %X522, set bp %X3D2F, set si %XEF27, set di %X48C2, set rsel %X2, set rbyte 1, eval, output;
+set ax %XB34A, set cx %XE799, set dx %XED03, set bx %X7C83, set sp %XA229, set bp %X7BF2, set si %X4046, set di %XA13B, set rsel %X7, set rbyte 0, eval, output;
+set ax %XD9BE, set cx %XB14C, set dx %XFC30, set bx %XD703, set sp %X1358, set bp %XF474, set si %X7FFF, set di %XF6F, set rsel %X2, set rbyte 1, eval, output;
+set ax %XD801, set cx %X31DD, set dx %X4BA8, set bx %X5DA1, set sp %XB7BD, set bp %XC1F5, set si %X258D, set di %X71F8, set rsel %X4, set rbyte 0, eval, output;
+set ax %X514E, set cx %X910D, set dx %XFFFF, set bx %XFAFE, set sp %X4C6F, set bp %X1006, set si %XFD62, set di %X73EC, set rsel %X3, set rbyte 0, eval, output;
+set ax %XE604, set cx %X824F, set dx %XA0B9, set bx %X3DB2, set sp %X4F78, set bp %XCB43, set si %XDD28, set di %X3742, set rsel %X2, set rbyte 1, eval, output;
+set ax %XC088, set cx %XD84D, set dx %X3F78, set bx %X88CA, set sp %X92F8, set bp %XA275, set si %XC4C5, set di %XFF00, set rsel %X3, set rbyte 1, eval, output;
+set ax %XDAC, set cx %X133C, set dx %X8ED0, set bx %X7FFF, set sp %X3013, set bp %X76DD, set si %X2B62, set di %XDFA, set rsel %X0, set rbyte 0, eval, output;
+set ax %XFA3C, set cx %X5AF7, set dx %XC102, set bx %XA6E9, set sp %X1AE3, set bp %X5041, set si %X6D85, set di %XA7E2, set rsel %X6, set rbyte 1, eval, output;
+set ax %X39ED, set cx %X206A, set dx %X9DE1, set bx %X9DD8, set sp %XEFDA, set bp %X1C7D, set si %X4533, set di %XD0F1, set rsel %X4, set rbyte 0, eval, output;
+set ax %XB801, set cx %X11EC, set dx %X884A, set bx %X594B, set sp %XA2E7, set bp %XC58D, set si %XE2E4, set di %X2696, set rsel %X0, set rbyte 1, eval, output;
+set ax %X6DAD, set cx %XE0E, set dx %X1, set bx %XC3F3, set sp %X943A, set bp %XFF00, set si %X86C3, set di %X41D0, set rsel %X3, set rbyte 1, eval, output;
+set ax %XF6B, set cx %XAAF4, set dx %X8C48, set bx %X7326, set sp %XA1A, set bp %XA9A3, set si %X9D6, set di %XFF00, set rsel %X2, set rbyte 1, eval, output;
+set ax %X5882, set cx %XFF00, set dx %XF09B, set bx %XEB39, set sp %X5CE8, set bp %X5F1B, set si %XFD4F, set di %X1952, set rsel %X4, set rbyte 1, eval, output;
+set ax %X6766, set cx %X72E6, set dx %X0, set bx %XC5DD, set sp %XBA7A, set bp %X811C, set si %XCE1C, set di %X3C33, set rsel %X0, set rbyte 1, eval, output;
+set ax %XFB63, set cx %X9618, set dx %XB983, set bx %XC036, set sp %X3719, set bp %X8450, set si %X9A49, set di %X8FD8, set rsel %X4, set rbyte 0, eval, output;
+set ax %X281D, set cx %XFF, set dx %X4EA5, set bx %XC02B, set sp %X7FFF, set bp %XA5D4, set si %X88A0, set di %X29C4, set rsel %X1, set rbyte 0, eval, output;
+set ax %XF5AA, set cx %X10BC, set dx %XCEB5, set bx %XFF00, set sp %X8F98, set bp %XAC5F, set si %XEC9E, set di %X127F, set rsel %X6, set rbyte 1, eval, output;
+set ax %X835E, set cx %XFF, set dx %XEC31, set bx %XB0B7, set sp %XCB0C, set bp %XA12F, set si %XA240, set di %XFC4A, set rsel %X3, set rbyte 1, eval, output;
+set ax %X6C2, set cx %X1, set dx %X8C6B, set bx %X4D7C, set sp %XF25D, set bp %X618E, set si %X93D0, set di %XEF5C, set rsel %X5, set rbyte 0, eval, output;
+set ax %X2340, set cx %X7592, set dx %X781B, set bx %XFF, set sp %XFF, set bp %X8FB7, set si %X2B23, set di %X501D, set rsel %X0, set rbyte 0, eval, output;
+set ax %X38B7, set cx %XC79B, set dx %XA232, set bx %XB34F, set sp %XE024, set bp %X5740, set si %X3F48, set di %XF1DD, set rsel %X3, set rbyte 1, eval, output;
+set ax %X8196, set cx %X91DC, set dx %X63E1, set bx %X1008, set sp %XC156, set bp %X8F8A, set si %X2551, set di %X2C, set rsel %X0, set rbyte 1, eval, output;
+set ax %X9F02, set cx %X1A7E, set dx %X5052, set bx %X3615, set sp %X7B20, set bp %X3242, set si %X12F8, set di %X1, set rsel %X6, set rbyte 1, eval, output;
+set ax %X7D73, set cx %X65F8, set dx %X1ED7, set bx %X26C, set sp %X39E8, set bp %XD920, set si %XE000, set di %X4DFA, set rsel %X5, set rbyte 1, eval, output;
+set ax %X88BF, set cx %X1C74, set dx %XC9E8, set bx %X80, set sp %X62AB, set bp %X6AF7, set si %X2653, set di %XE804, set rsel %X1, set rbyte 1, eval, output;
+set ax %X7F15, set cx %X22F8, set dx %XA3D6, set bx %XAC32, set sp %X5350, set bp %XD1D1, set si %XFFFF, set di %XEE4C, set rsel %X4, set rbyte 0, eval, output;

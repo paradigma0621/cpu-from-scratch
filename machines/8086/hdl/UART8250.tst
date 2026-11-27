@@ -1,0 +1,67 @@
+// Gerado por testes/gera_testes.py
+load UART8250.hdl,
+output-file UART8250.out,
+compare-to UART8250.cmp,
+output-list sel%B1.1.1 a%X1.1.1 wr%B1.1.1 rd%B1.1.1 data%X1.2.1 rxData%X1.2.1 rxStrobe%B1.1.1 reset%B1.1.1 dataOut%X1.2.1 txData%X1.2.1 txStrobe%B1.1.1 irq%B1.1.1;
+
+set sel 0, set a %X0, set wr 0, set rd 0, set data %X0, set rxData %X0, set rxStrobe 0, set reset 1, tick, tock, output;
+set sel 0, set a %X5, set wr 0, set rd 1, set data %XC0, set rxData %XD9, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 0, set data %X1B, set rxData %XEC, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 0, set data %X5F, set rxData %X42, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 1, set a %X3, set wr 1, set rd 0, set data %X2, set rxData %XF7, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 1, set rd 0, set data %X7, set rxData %X70, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X1, set wr 0, set rd 0, set data %X8A, set rxData %X66, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X1, set wr 0, set rd 1, set data %X91, set rxData %XAD, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X1, set wr 0, set rd 1, set data %X55, set rxData %X63, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X1, set wr 0, set rd 0, set data %XF0, set rxData %XA7, set rxStrobe 0, set reset 0, eval, output;
+set sel 1, set a %X0, set wr 1, set rd 0, set data %X5, set rxData %X7F, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X0, set wr 1, set rd 1, set data %XA3, set rxData %X17, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X1, set wr 0, set rd 0, set data %X4F, set rxData %X9D, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 1, set rd 0, set data %X4C, set rxData %XB0, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 1, set rd 1, set data %X3E, set rxData %XBB, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X1, set wr 0, set rd 0, set data %X69, set rxData %XA8, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X5, set wr 1, set rd 1, set data %X46, set rxData %X88, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X1, set wr 1, set rd 0, set data %X47, set rxData %XE8, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 0, set rd 0, set data %X4, set rxData %XEA, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 0, set rd 0, set data %X80, set rxData %X2A, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X1, set wr 1, set rd 1, set data %X9A, set rxData %X2D, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 0, set rd 0, set data %X88, set rxData %X8C, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 1, set rd 0, set data %X1A, set rxData %X90, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 1, set rd 1, set data %X3F, set rxData %X10, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 0, set rd 0, set data %X6C, set rxData %XA8, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 0, set rd 1, set data %XE0, set rxData %X7F, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 1, set rd 0, set data %XED, set rxData %X57, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 0, set rd 0, set data %X7C, set rxData %X71, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 0, set rd 0, set data %XBC, set rxData %X84, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 1, set data %X23, set rxData %XD2, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X0, set wr 0, set rd 1, set data %X15, set rxData %XAE, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X1, set wr 0, set rd 0, set data %X4C, set rxData %XA1, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 1, set a %X1, set wr 0, set rd 0, set data %X22, set rxData %XBB, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 1, set rd 0, set data %X48, set rxData %X16, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 1, set rd 0, set data %XF2, set rxData %X97, set rxStrobe 0, set reset 0, eval, output;
+set sel 1, set a %X5, set wr 0, set rd 0, set data %X84, set rxData %X16, set rxStrobe 0, set reset 0, eval, output;
+set sel 1, set a %X3, set wr 1, set rd 1, set data %XDF, set rxData %X1D, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 0, set rd 0, set data %XED, set rxData %X66, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 0, set data %X0, set rxData %X43, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X1, set wr 1, set rd 0, set data %XD0, set rxData %X85, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 0, set data %X36, set rxData %X55, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 0, set rd 1, set data %XC3, set rxData %X66, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X5, set wr 0, set rd 0, set data %XEA, set rxData %XA7, set rxStrobe 1, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 1, set rd 0, set data %XBC, set rxData %X82, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 0, set rd 0, set data %XC8, set rxData %XBA, set rxStrobe 0, set reset 0, eval, output;
+set sel 1, set a %X1, set wr 0, set rd 0, set data %X1D, set rxData %XE6, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X5, set wr 1, set rd 0, set data %X4D, set rxData %XDC, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X0, set wr 1, set rd 0, set data %XDB, set rxData %X12, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X5, set wr 0, set rd 0, set data %X80, set rxData %XA6, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X0, set wr 0, set rd 0, set data %X3B, set rxData %X8E, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 1, set data %XE, set rxData %X15, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 0, set data %XC6, set rxData %XB3, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X3, set wr 0, set rd 0, set data %XFF, set rxData %X71, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X0, set wr 0, set rd 1, set data %X43, set rxData %X73, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X0, set wr 1, set rd 0, set data %X5B, set rxData %XD5, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X1, set wr 0, set rd 0, set data %X72, set rxData %X6F, set rxStrobe 0, set reset 0, eval, output;
+set sel 1, set a %X5, set wr 0, set rd 0, set data %X7B, set rxData %X84, set rxStrobe 0, set reset 0, eval, output;
+set sel 0, set a %X0, set wr 0, set rd 1, set data %X1, set rxData %X3, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 1, set a %X3, set wr 0, set rd 0, set data %X5B, set rxData %X9F, set rxStrobe 1, set reset 0, eval, output;
+set sel 1, set a %X5, set wr 0, set rd 0, set data %XE9, set rxData %X4, set rxStrobe 0, set reset 0, tick, tock, output;
+set sel 0, set a %X5, set wr 0, set rd 0, set data %X48, set rxData %X65, set rxStrobe 0, set reset 0, tick, tock, output;

@@ -1,0 +1,17 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Multiplexador de 32 entradas de 1 bit: out = in<sel>.
+ * Usado para escolher a condição testada pelo microsequenciador.
+ */
+CHIP Mux32Way {
+    IN in0, in1, in2, in3, in4, in5, in6, in7, in8, in9, in10, in11, in12, in13, in14, in15, in16, in17, in18, in19, in20, in21, in22, in23, in24, in25, in26, in27, in28, in29, in30, in31,
+       sel[5];
+    OUT out;
+
+    PARTS:
+    Mux8Way(a=in0, b=in1, c=in2, d=in3, e=in4, f=in5, g=in6, h=in7, sel=sel[0..2], out=g0);
+    Mux8Way(a=in8, b=in9, c=in10, d=in11, e=in12, f=in13, g=in14, h=in15, sel=sel[0..2], out=g1);
+    Mux8Way(a=in16, b=in17, c=in18, d=in19, e=in20, f=in21, g=in22, h=in23, sel=sel[0..2], out=g2);
+    Mux8Way(a=in24, b=in25, c=in26, d=in27, e=in28, f=in29, g=in30, h=in31, sel=sel[0..2], out=g3);
+    Mux4Way(a=g0, b=g1, c=g2, d=g3, sel=sel[3..4], out=out);
+}

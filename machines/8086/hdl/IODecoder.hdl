@@ -1,0 +1,37 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Decodificador de endereços de E/S (as portas do PC IBM):
+ *   pic   20h-21h   controlador de interrupções 8259
+ *   pit   40h-43h   temporizador 8253
+ *   uart  3F8h-3FFh porta serial COM1 (8250)
+ * port = endereço da porta (A15..A0).
+ */
+CHIP IODecoder {
+    IN port[16];
+    OUT pic, pit, uart;
+
+    PARTS:
+    // bits 15..10 são zero nas três faixas
+    Or8Way(in[0..5]=port[10..15], in[6..7]=false, out=hiAny);
+    Not(in=hiAny, out=hiZero);
+    // 20h-21h: 0000 0000 0010 000x
+    Or8Way(in[0..3]=port[6..9], in[4]=port[4], in[5]=port[3], in[6]=port[2], in[7]=port[1],
+           out=picOther);
+    Not(in=picOther, out=picZeros);
+    And(a=picZeros, b=port[5], out=picM);
+    And(a=picM, b=hiZero, out=pic);
+    // 40h-43h: 0000 0000 0100 00xx
+    Or8Way(in[0..2]=port[7..9], in[3]=port[5], in[4]=port[4], in[5]=port[3], in[6]=port[2],
+           in[7]=false, out=pitOther);
+    Not(in=pitOther, out=pitZeros);
+    And(a=pitZeros, b=port[6], out=pitM);
+    And(a=pitM, b=hiZero, out=pit);
+    // 3F8h-3FFh: 0000 0011 1111 1xxx
+    And(a=port[9], b=port[8], out=u98);
+    And(a=port[7], b=port[6], out=u76);
+    And(a=port[5], b=port[4], out=u54);
+    And(a=u98, b=u76, out=u9876);
+    And(a=u54, b=port[3], out=u543);
+    And(a=u9876, b=u543, out=uM);
+    And(a=uM, b=hiZero, out=uart);
+}
