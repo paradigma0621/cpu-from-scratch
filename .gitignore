@@ -1,0 +1,28 @@
+# Material de terceiros (direitos autorais / tamanho): ver third_party/README.md
+third_party/*
+!third_party/README.md
+*.pdf
+*.zip
+*.tgz
+*.tar.gz
+
+# Toolchain instalada localmente
+oss-cad-suite*/
+
+# Saídas de build e simulação
+build/
+gen/
+*.vcd
+*.fst
+*.vvp
+obj_dir/
+__pycache__/
+*.pyc
+
+# Editores e sistema
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
