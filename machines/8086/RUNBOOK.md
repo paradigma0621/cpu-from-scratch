@@ -280,6 +280,36 @@ não usa da cópia (`mdel -i misc/dos.img ::BASICA.EXE`, por exemplo). Para
 conferir rápido, rode no QEMU antes (`qemu-system-i386 -M isapc -bios
 sw/bios.bin -nographic -drive file=misc/dos.img,format=raw,if=ide`).
 
+Programas em C também viram `.COM`: o `com.py` compila `.c` com o gcc-ia16
+(modelo tiny, sem biblioteca C), junto com o `sw/dos/c/crt0.S`, e confere que
+sobra espaço para a pilha no segmento.
+
+### O assembler dentro do DOS
+
+`sw/dos/asm/` é um assembler 8086 (sintaxe do NASM) que roda no DOS 2.0 e gera
+`.COM`. Detalhes, sintaxe e limites em [`docs/asm.md`](docs/asm.md).
+
+```sh
+python3 tools/com.py sw/dos/asm/asm.c sw/dos/asm/dos.c --saida build/asm/ASM.COM \
+    --disco misc/dos.img
+mcopy -o -i misc/dos.img sw/dos/hello.asm ::HELLO.ASM
+python3 tools/roda.py sw/bios.S --disco misc/dos.img --teclado --intervalo 20000
+```
+
+```
+A>asm hello.asm
+HELLO.COM: 132 bytes
+```
+
+Os testes comparam a saída com a do NASM, no Linux, no DOS do QEMU e no 8086
+de HDL:
+
+```sh
+python3 tools/testa_asm.py           # Linux (segundos)
+python3 tools/testa_asm.py --dos     # + dentro do DOS 2.0, no QEMU
+python3 tools/testa_asm.py --sim     # + o hello.asm na simulação porta a porta
+```
+
 ## 6. Mudar o microcódigo
 
 ```sh
