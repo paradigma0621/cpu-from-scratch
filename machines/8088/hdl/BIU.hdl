@@ -1,0 +1,179 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * BIU (Bus Interface Unit): a metade do 8086 que fala com o barramento.
+ * Contém os registradores de segmento, o PC (endereço da próxima pré-busca),
+ * IND (endereço dos dados) e OPR (dados), o somador de endereços, a fila de
+ * 6 bytes e a máquina de ciclos de barramento.
+ *
+ * Enquanto a EU executa, a BIU busca instruções à frente (pré-busca) sempre
+ * que há espaço na fila; um pedido da EU tem prioridade no próximo ciclo.
+ *
+ * Interface com a EU:
+ *   bus            barramento interno (valor sendo transferido)
+ *   segLoad/segSel grava bus no segmento segSel (0 ES, 1 CS, 2 SS, 3 DS)
+ *   ipLoad         desvio: PC <- bus e esvazia a fila
+ *   indLoad/oprLoad grava bus em IND / OPR
+ *   indUpd         IND <- IND ± (indTwo ? 2 : 1)   (indDec: subtrai)
+ *   busReq         pedido de ciclo: leitura, ou escrita (reqWrite), de E/S
+ *                  (reqIO), INTA (reqINTA), palavra (reqWord), no segmento
+ *                  reqSeg (ou 0 se reqSegZero), endereço IND, dados OPR
+ *   busDone        o pedido terminou (OPR já tem o dado lido)
+ *   Os atributos do pedido são guardados quando o ciclo começa.
+ *   qPop/qByte/qEmpty  leitura da fila
+ *   ip             endereço da próxima instrução = PC - bytes na fila
+ * Pinos (barramento "mínimo" do 8086, sem tri-state):
+ *   ad[16]   endereço em T1, dado de escrita depois     ahi[4] A19..16 em T1
+ *   ale rd wr mio(1=memória) bhe(byte alto ativo) inta
+ * Palavra em endereço ímpar: dois ciclos de byte (ímpar, depois par).
+ */
+CHIP BIU {
+    IN bus[16], segLoad, segSel[2], ipLoad, indLoad, oprLoad, indUpd, indDec, indTwo,
+       busReq, reqWrite, reqIO, reqINTA, reqWord, reqSeg[2], reqSegZero, qPop,
+       dataIn[16], ready, reset;
+    OUT es[16], cs[16], ss[16], ds[16], ip[16], ind[16], opr[16], qByte[8], qEmpty, busDone,
+        ad[16], ahi[4], ale, rd, wr, mio, bhe, inta;
+
+    PARTS:
+    // ---- registradores ----
+    SegRegs(in=bus, wsel=segSel, load=segLoad, reset=reset,
+            es=esv, cs=csv, ss=ssv, ds=dsv);
+    Or16(a=esv, b=false, out=es);
+    Or16(a=csv, b=false, out=cs);
+    Or16(a=ssv, b=false, out=ss);
+    Or16(a=dsv, b=false, out=ds);
+
+    // ---- máquina de ciclos ----
+    BusArbiter(t1=t1, t2=t2, t3=t3, t4=t4, curEU=curEU, euReq=busReq, pfWant=pfWant,
+               needSecond=needSecond, start=start, startEU=startEU, eu2=eu2);
+    BusCycle(start=start, startEU=startEU, eu2=eu2, ready=ready, reset=reset,
+             t1=t1, t2=t2, t3=t3, t4=t4, curEU=curEU, part2=part2);
+    Not(in=curEU, out=curPF);
+    Not(in=needSecond, out=nNeed2);
+    And(a=t4, b=curEU, out=t4eu);
+    And(a=t4eu, b=nNeed2, out=busDone);
+
+    // o pedido da EU é guardado quando o ciclo começa (a 2ª metade usa o mesmo)
+    Not(in=eu2, out=nEu2);
+    And(a=startEU, b=nEu2, out=latchReq);
+    Register8(in[0]=reqWrite, in[1]=reqIO, in[2]=reqINTA, in[3]=reqWord, in[4..5]=reqSeg,
+              in[6]=reqSegZero, load=latchReq,
+              out[0]=aWrite, out[1]=aIO, out[2]=aINTA, out[3]=aWord, out[4..5]=aSeg,
+              out[4]=aSeg0, out[5]=aSeg1, out[6]=aSegZero);
+
+    // largura e alinhamento do ciclo
+    Not(in=aINTA, out=nINTA);
+    And(a=aWord, b=nINTA, out=euWord);
+    Not(in=indv0, out=indEven);
+    And(a=euWord, b=indEven, out=euCycleWord);     // palavra alinhada: um ciclo
+    And(a=euWord, b=indv0, out=split);             // palavra em ímpar: dois ciclos
+    Or(a=split, b=aINTA, out=twoCycles);
+    Not(in=part2, out=npart2);
+    And(a=curEU, b=npart2, out=euFirst);
+    And(a=euFirst, b=twoCycles, out=needSecond);
+    And(a=part2, b=nINTA, out=split2);             // 2ª metade de palavra desalinhada
+    Not(in=pc0, out=pcEven);
+    Mux(a=pcEven, b=euCycleWord, sel=curEU, out=cycleWord);
+
+    // ---- endereço ----
+    Or(a=aSegZero, b=aIO, out=segZero);
+    Mux4Way16(a=esv, b=csv, c=ssv, d=dsv, sel=aSeg, out=euSegRaw);
+    Mux16(a=euSegRaw, b=false, sel=segZero, out=euSeg);
+    Mux16(a=csv, b=euSeg, sel=curEU, out=segVal);
+    Add16(a=indv, b[0]=part2, out=indP);           // 2ª metade: IND+1
+    Mux16(a=pcv, b=indP, sel=curEU, out=off, out[0]=a0);
+    AddressAdder(seg=segVal, off=off, lo=addrLo, hi=addrHi);
+
+    // ---- pinos ----
+    Mux16(a[0..7]=oprLo, b[0..7]=oprHi, sel=part2, out[0..7]=wByte);
+    Mux16(a[0..7]=wByte, a[8..15]=wByte, b=oprv, sel=cycleWord, out=wData);
+    And(a=curEU, b=aWrite, out=euWrite);
+    Mux16(a=false, b=wData, sel=euWrite, out=adData);
+    Mux16(a=adData, b=addrLo, sel=t1, out=ad);
+    // status S3/S4 (segmento em uso) fora de T1
+    Not(in=segZero, out=nSegZero);
+    And(a=curEU, b=nSegZero, out=euSegUsed);
+    And(a=euSegUsed, b=aSeg1, out=st3);
+    Not(in=euSegUsed, out=nEuSegUsed);
+    Or(a=nEuSegUsed, b=aSeg0, out=st4);
+    Mux16(a[0]=st3, a[1]=st4, b[0..3]=addrHi, sel=t1, out[0..3]=ahi);
+    Or(a=t1, b=false, out=ale);
+    Or(a=t2, b=t3, out=t23);
+    Or(a=aWrite, b=aINTA, out=wrOrInta);
+    Not(in=wrOrInta, out=euRead);
+    Mux(a=true, b=euRead, sel=curEU, out=cycRead);
+    And(a=t23, b=cycRead, out=rd);
+    And(a=t3, b=euWrite, out=wr);
+    And(a=curEU, b=aIO, out=ioCycle);
+    Not(in=ioCycle, out=mio);
+    Or(a=cycleWord, b=a0, out=bhe);
+    And(a=curEU, b=aINTA, out=intaCycle);
+    And(a=t23, b=intaCycle, out=inta);
+
+    // ---- captura do dado (fim de T3) ----
+    And(a=t3, b=ready, out=cap);
+    Not(in=discard, out=ndiscard);
+    Not(in=ipLoad, out=nipLoad);
+    And(a=cap, b=curPF, out=capPF1);
+    And(a=capPF1, b=ndiscard, out=capPF2);
+    And(a=capPF2, b=nipLoad, out=capPF);
+    Not(in=aWrite, out=nreqWrite);
+    And(a=cap, b=curEU, out=capEU1);
+    And(a=capEU1, b=nreqWrite, out=capEU);
+
+    // ---- fila de pré-busca ----
+    And(a=capPF, b=pcEven, out=qWr2);
+    And(a=capPF, b=pc0, out=qWr1);
+    Mux16(a[0..7]=dataIn[0..7], b[0..7]=dataIn[8..15], sel=pc0, out[0..7]=qb0);
+    Or(a=ipLoad, b=reset, out=flush);
+    PrefetchQueue(b0=qb0, b1=dataIn[8..15], wr1=qWr1, wr2=qWr2, pop=qPop, flush=flush,
+                  head=qByte, count=qCount, empty=qEmpty, room1=room1, room2=room2);
+    Mux(a=room2, b=room1, sel=pc0, out=pfWant);
+
+    // descarta a pré-busca em andamento se houver desvio
+    Or(a=t1, b=t2, out=t12);
+    Or(a=t12, b=t3, out=t123);
+    And(a=t123, b=curPF, out=pfBusy);
+    And(a=ipLoad, b=pfBusy, out=setDiscard);
+    Or(a=setDiscard, b=discard, out=dHold);
+    Not(in=start, out=nstart);
+    And(a=dHold, b=nstart, out=dNext1);
+    Not(in=reset, out=nreset);
+    And(a=dNext1, b=nreset, out=dNext);
+    DFF(in=dNext, out=discard);
+
+    // ---- PC (endereço da próxima pré-busca) ----
+    Add16(a=pcv, b[0]=pc0, b[1]=pcEven, out=pcInc);
+    Mux16(a=pcInc, b=bus, sel=ipLoad, out=pcN1);
+    Mux16(a=pcN1, b=false, sel=reset, out=pcN);
+    Or(a=ipLoad, b=capPF, out=pcL1);
+    Or(a=pcL1, b=reset, out=pcLoad);
+    Register(in=pcN, load=pcLoad, out=pcv, out[0]=pc0);
+
+    // IP visível = PC - bytes na fila
+    Not16(in[0..2]=qCount, out=nCount);
+    Adder16C(a=pcv, b=nCount, cin=true, out=ip);
+
+    // ---- IND ----
+    Not(in=indTwo, out=nTwo);
+    Or(a=indDec, b=indTwo, out=dl1);
+    Mux16(a=false, b=true, sel=indDec, out[2..15]=decFill);    // -1/-2: bits altos em 1
+    Add16(a=indv, b[0]=nTwo, b[1]=dl1, b[2..15]=decFill, out=indAdj);
+    Mux16(a=indAdj, b=bus, sel=indLoad, out=indN);
+    Or(a=indLoad, b=indUpd, out=indL);
+    Register(in=indN, load=indL, out=indv, out=ind, out[0]=indv0);
+
+    // ---- OPR ----
+    Not(in=a0, out=na0);
+    And(a=a0, b=nINTA, out=hiLane);                // o byte veio pelos pinos D15..8
+    Mux16(a[0..7]=dataIn[0..7], b[0..7]=dataIn[8..15], sel=hiLane, out[0..7]=capByte);
+    Mux16(a[0..7]=capByte, b[0..7]=dataIn[0..7], sel=euCycleWord, out[0..7]=capLo);
+    Mux16(a=false, b[0..7]=capByte, sel=split2, out[0..7]=capHiB);
+    Mux16(a[0..7]=capHiB, b[0..7]=dataIn[8..15], sel=euCycleWord, out[0..7]=capHi);
+    Mux16(a[0..7]=capLo, a[8..15]=capHi, b=bus, sel=oprLoad, out=oprN);
+    Not(in=split2, out=nsplit2);
+    And(a=capEU, b=nsplit2, out=capLoLoad);
+    Or(a=oprLoad, b=capLoLoad, out=oprLoLoad);
+    Or(a=oprLoad, b=capEU, out=oprHiLoad);
+    RegisterW(in=oprN, loadLo=oprLoLoad, loadHi=oprHiLoad,
+              out=oprv, out=opr, out[0..7]=oprLo, out[8..15]=oprHi);
+}

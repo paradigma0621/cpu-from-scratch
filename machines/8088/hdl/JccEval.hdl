@@ -1,0 +1,21 @@
+// Computador 8086 -- camada 2 (aritmética)
+/**
+ * Avalia a condição de um desvio condicional Jcc (opcodes 70-7F e 60-6F).
+ * cc são os 4 bits baixos do opcode. Os bits 3..1 escolhem o teste e o
+ * bit 0 inverte o resultado:
+ *   000 O   (OF)            100 S   (SF)
+ *   001 B/C (CF)            101 P   (PF)
+ *   010 Z   (ZF)            110 L   (SF xor OF)
+ *   011 BE  (CF or ZF)      111 LE  ((SF xor OF) or ZF)
+ */
+CHIP JccEval {
+    IN cc[4], of, sf, zf, pf, cf;
+    OUT taken;
+
+    PARTS:
+    Or(a=cf, b=zf, out=be);
+    Xor(a=sf, b=of, out=lt);
+    Or(a=lt, b=zf, out=le);
+    Mux8Way(a=of, b=cf, c=zf, d=be, e=sf, f=pf, g=lt, h=le, sel=cc[1..3], out=base);
+    Xor(a=base, b=cc[0], out=taken);
+}

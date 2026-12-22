@@ -1,0 +1,14 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Multiplexador de 8 entradas de 1 bit.
+ * out = a se sel=000, b se sel=001, ..., h se sel=111
+ */
+CHIP Mux8Way {
+    IN a, b, c, d, e, f, g, h, sel[3];
+    OUT out;
+
+    PARTS:
+    Mux4Way(a=a, b=b, c=c, d=d, sel=sel[0..1], out=abcd);
+    Mux4Way(a=e, b=f, c=g, d=h, sel=sel[0..1], out=efgh);
+    Mux(a=abcd, b=efgh, sel=sel[2], out=out);
+}

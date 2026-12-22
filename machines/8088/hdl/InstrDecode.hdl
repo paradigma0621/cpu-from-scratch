@@ -1,0 +1,27 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Decodificação combinacional da instrução atual (a partir do opcode e do
+ * ModR/M guardados pelo loader):
+ *   Group Decode ROM -> modrm (tem ModR/M?), pfxSeg, pfxRep, pfxLock
+ *   X   operação da ALU: campo reg do ModR/M (grupos 80-83, D0-D3) ou bits 5..3
+ *   W   largura: bit 3 do opcode em MOV reg,imm (B0-BF), senão o bit 0
+ *   Dispatch ROM    -> dispAddr: rotina da instrução
+ *   Translation ROM -> trAddr:   rotina de cálculo do endereço efetivo
+ *   mod reg rm      campos do ModR/M; mod3 = operando em registrador
+ */
+CHIP InstrDecode {
+    IN opcode[8], modrm[8];
+    OUT hasModRM, pfxSeg, pfxRep, pfxLock, X[3], W, mod[2], mod3, reg[3], rm[3],
+        dispAddr[10], trAddr[10];
+
+    PARTS:
+    GroupDecodeROM(opcode=opcode, modrm=hasModRM, pfxSeg=pfxSeg, pfxRep=pfxRep,
+                   pfxLock=pfxLock, xReg=xReg, wBit3=wBit3);
+    DispatchROM(opcode=opcode, reg=modrm[3..5], addr=dispAddr);
+    TranslationROM(mod=modrm[6..7], rm=modrm[0..2], addr=trAddr);
+    Mux16(a[0..2]=opcode[3..5], b[0..2]=modrm[3..5], sel=xReg, out[0..2]=X);
+    Mux(a=opcode[0], b=opcode[3], sel=wBit3, out=W);
+    Or16(a[0..1]=modrm[6..7], a[2..4]=modrm[3..5], a[5..7]=modrm[0..2], b=false,
+         out[0..1]=mod, out[2..4]=reg, out[5..7]=rm);
+    And(a=modrm[7], b=modrm[6], out=mod3);
+}

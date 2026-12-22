@@ -1,0 +1,29 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Lógica do microsequenciador (combinacional): endereço da próxima
+ * microinstrução conforme o campo SEQ:
+ *   0 próxima (uPC+1)   1 desvia se cond    2 desvia se não cond
+ *   3 chama (target, e SR <- uPC+1)          4 retorna (SR)
+ *   5 rni se cond       6 rni se não cond   (rni = fim da instrução)
+ * step = a microinstrução atual terminou neste ciclo.
+ */
+CHIP MicroNext {
+    IN seq[3], cond, target[10], step, upc[10], sr[10];
+    OUT next[10], call, rni;
+
+    PARTS:
+    DMux8Way(in=true, sel=seq, b=sJmp, c=sJmpn, d=sCall, e=sRet, f=sRni, g=sRnin);
+    Not(in=cond, out=ncond);
+    And(a=sJmp, b=cond, out=j1);
+    And(a=sJmpn, b=ncond, out=j2);
+    Or(a=j1, b=j2, out=j12);
+    Or(a=j12, b=sCall, out=jump);
+    Inc16(in[0..9]=upc, out[0..9]=pcInc);
+    Mux16(a[0..9]=pcInc, b[0..9]=target, sel=jump, out[0..9]=n1);
+    Mux16(a[0..9]=n1, b[0..9]=sr, sel=sRet, out[0..9]=next);
+    And(a=step, b=sCall, out=call);
+    And(a=sRni, b=cond, out=r1);
+    And(a=sRnin, b=ncond, out=r2);
+    Or(a=r1, b=r2, out=r12);
+    And(a=r12, b=step, out=rni);
+}

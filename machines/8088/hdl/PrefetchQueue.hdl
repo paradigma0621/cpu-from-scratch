@@ -1,0 +1,83 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Fila de pré-busca (prefetch queue) de 6 bytes da BIU, circular.
+ *   wr1   grava 1 byte (b0) no fim da fila
+ *   wr2   grava 2 bytes (b0, depois b1) no fim da fila
+ *   pop   retira o byte da frente (head)
+ *   flush esvazia a fila (desvio)
+ * head  = byte da frente     count = bytes na fila (0..6)
+ * empty = (count == 0)       room1 = cabe 1 byte    room2 = cabem 2 bytes
+ * Gravar e retirar no mesmo ciclo é permitido.
+ */
+CHIP PrefetchQueue {
+    IN b0[8], b1[8], wr1, wr2, pop, flush;
+    OUT head[8], count[3], empty, room1, room2;
+
+    PARTS:
+    // ---- ponteiros (0..5) ----
+    Mod6Inc(in=rp, out=rpInc);
+    Mod6Inc(in=wp, out=wp1, out=wp1b);
+    Mod6Inc(in=wp1b, out=wp2);
+    Mux16(a[0..2]=rp, b[0..2]=rpInc, sel=pop, out[0..2]=rpA);
+    Mux16(a[0..2]=rpA, b=false, sel=flush, out[0]=rpN0, out[1]=rpN1, out[2]=rpN2);
+    Mux16(a[0..2]=wp, b[0..2]=wp1, sel=wr1, out[0..2]=wpA);
+    Mux16(a[0..2]=wpA, b[0..2]=wp2, sel=wr2, out[0..2]=wpB);
+    Mux16(a[0..2]=wpB, b=false, sel=flush, out[0]=wpN0, out[1]=wpN1, out[2]=wpN2);
+    Bit(in=rpN0, load=true, out=rp0);
+    Bit(in=rpN1, load=true, out=rp1);
+    Bit(in=rpN2, load=true, out=rp2);
+    Bit(in=wpN0, load=true, out=wq0);
+    Bit(in=wpN1, load=true, out=wq1);
+    Bit(in=wpN2, load=true, out=wq2);
+    Or16(a[0]=rp0, a[1]=rp1, a[2]=rp2, b=false, out[0..2]=rp);
+    Or16(a[0]=wq0, a[1]=wq1, a[2]=wq2, b=false, out[0..2]=wp);
+
+    // ---- contador: count + (wr2 ? 2 : wr1 ? 1 : 0) - pop ----
+    Or(a=wr1, b=wr2, out=wrAny);
+    Not(in=wrAny, out=noWr);
+    And(a=pop, b=noWr, out=neg);                    // só retira: soma -1 (111)
+    Or(a=wr2, b=neg, out=d0pop);
+    Mux(a=wr1, b=d0pop, sel=pop, out=d0);
+    Mux(a=wr2, b=neg, sel=pop, out=d1);
+    FullAdder(a=c0, b=d0, c=false, sum=n0, carry=k0);
+    FullAdder(a=c1, b=d1, c=k0, sum=n1, carry=k1);
+    FullAdder(a=c2, b=neg, c=k1, sum=n2, carry=k2);
+    Not(in=flush, out=nflush);
+    And(a=n0, b=nflush, out=cn0);
+    And(a=n1, b=nflush, out=cn1);
+    And(a=n2, b=nflush, out=cn2);
+    Bit(in=cn0, load=true, out=c0, out=count[0], out=e0);
+    Bit(in=cn1, load=true, out=c1, out=count[1], out=e1);
+    Bit(in=cn2, load=true, out=c2, out=count[2], out=e2);
+    Or(a=e0, b=e1, out=e01);
+    Or(a=e01, b=e2, out=nonEmpty);
+    Not(in=nonEmpty, out=empty);
+    And(a=e2, b=e1, out=is6);
+    Not(in=is6, out=room1);                         // count <= 5
+    And(a=e2, b=e01, out=ge5);
+    Not(in=ge5, out=room2);                         // count <= 4
+
+    // ---- as 6 posições ----
+    DMux8Way(in=true, sel=wp, a=w0, b=w1, c=w2, d=w3, e=w4, f=w5);
+    DMux8Way(in=true, sel=wp1, a=v0, b=v1, c=v2, d=v3, e=v4, f=v5);
+    And(a=w0, b=wrAny, out=x0);  And(a=v0, b=wr2, out=y0);  Or(a=x0, b=y0, out=ld0);
+    And(a=w1, b=wrAny, out=x1);  And(a=v1, b=wr2, out=y1);  Or(a=x1, b=y1, out=ld1);
+    And(a=w2, b=wrAny, out=x2);  And(a=v2, b=wr2, out=y2);  Or(a=x2, b=y2, out=ld2);
+    And(a=w3, b=wrAny, out=x3);  And(a=v3, b=wr2, out=y3);  Or(a=x3, b=y3, out=ld3);
+    And(a=w4, b=wrAny, out=x4);  And(a=v4, b=wr2, out=y4);  Or(a=x4, b=y4, out=ld4);
+    And(a=w5, b=wrAny, out=x5);  And(a=v5, b=wr2, out=y5);  Or(a=x5, b=y5, out=ld5);
+    Mux16(a[0..7]=b1, b[0..7]=b0, sel=w0, out[0..7]=in0);
+    Mux16(a[0..7]=b1, b[0..7]=b0, sel=w1, out[0..7]=in1);
+    Mux16(a[0..7]=b1, b[0..7]=b0, sel=w2, out[0..7]=in2);
+    Mux16(a[0..7]=b1, b[0..7]=b0, sel=w3, out[0..7]=in3);
+    Mux16(a[0..7]=b1, b[0..7]=b0, sel=w4, out[0..7]=in4);
+    Mux16(a[0..7]=b1, b[0..7]=b0, sel=w5, out[0..7]=in5);
+    Register8(in=in0, load=ld0, out=q0);
+    Register8(in=in1, load=ld1, out=q1);
+    Register8(in=in2, load=ld2, out=q2);
+    Register8(in=in3, load=ld3, out=q3);
+    Register8(in=in4, load=ld4, out=q4);
+    Register8(in=in5, load=ld5, out=q5);
+    Mux8Way16(a[0..7]=q0, b[0..7]=q1, c[0..7]=q2, d[0..7]=q3, e[0..7]=q4, f[0..7]=q5,
+              sel=rp, out[0..7]=head);
+}

@@ -1,0 +1,15 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Trava de endereço (o papel dos 8282 na placa de um PC): no T1 de cada
+ * ciclo a CPU põe o endereço nos pinos ad/ahi e liga ALE; a trava guarda o
+ * endereço (e o BHE) para o resto do ciclo, quando ad passa a levar dados.
+ *   addr = A15..A0    addrHi = A19..A16    bheL = BHE do ciclo
+ */
+CHIP AddressLatch {
+    IN ad[16], ahi[4], bhe, ale;
+    OUT addr[16], addrHi[4], bheL;
+
+    PARTS:
+    Register(in=ad, load=ale, out=addr);
+    Register(in[0..3]=ahi, in[4]=bhe, load=ale, out[0..3]=addrHi, out[4]=bheL);
+}

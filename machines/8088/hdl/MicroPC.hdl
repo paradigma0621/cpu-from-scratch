@@ -1,0 +1,25 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Registradores do microsequenciador:
+ *   uPC  endereço da microinstrução atual
+ *   SR   endereço de retorno da sub-rotina (um nível, como no 8086)
+ * Próximo uPC: reset -> 0; dispatch -> dispatchAddr (loader);
+ *              step -> next (MicroNext); senão mantém.
+ * Próximo SR:  srLoad -> srAddr (loader: retorno da rotina de EA);
+ *              call -> uPC + 1.
+ */
+CHIP MicroPC {
+    IN next[10], step, dispatch, dispatchAddr[10], call, srLoad, srAddr[10], reset;
+    OUT upc[10], sr[10];
+
+    PARTS:
+    Mux16(a[0..9]=next, b[0..9]=dispatchAddr, sel=dispatch, out[0..9]=n1);
+    Mux16(a[0..9]=n1, b=false, sel=reset, out[0..9]=pcNext);
+    Or(a=step, b=dispatch, out=l1);
+    Or(a=l1, b=reset, out=pcLoad);
+    Register(in[0..9]=pcNext, load=pcLoad, out[0..9]=upc, out[0..9]=pc);
+    Inc16(in[0..9]=pc, out[0..9]=retAddr);
+    Mux16(a[0..9]=retAddr, b[0..9]=srAddr, sel=srLoad, out[0..9]=srNext);
+    Or(a=call, b=srLoad, out=srL);
+    Register(in[0..9]=srNext, load=srL, out[0..9]=sr);
+}

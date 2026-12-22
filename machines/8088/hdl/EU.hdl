@@ -1,0 +1,276 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * EU (Execution Unit): a metade do 8086 que executa as instruções.
+ * É controlada por microcódigo: a cada ciclo, a microinstrução no endereço
+ * uPC (UcodeROM) move um valor de uma FONTE para um DESTINO pelo barramento
+ * interno de 16 bits e, ao mesmo tempo, pode operar a ALU, gravar flags,
+ * pedir um ciclo de barramento à BIU e desviar.
+ *
+ * Campos da microinstrução (ver docs/microcodigo.md):
+ *   u0: SRC[4:0] DST[9:5] WID[11:10] F[12] SEQ[15:13]
+ *   u1: ALU[4:0] COND[9:5] BUS[12:10] SEG[15:13]
+ *   u2: ALVO/CONST[9:0] IND[11:10] MISC[15:12]
+ *
+ * Uma microinstrução espera (não avança) enquanto:
+ *   - pede um ciclo de barramento que a BIU ainda não terminou, ou
+ *   - lê a fila (Q/SQ) e a fila está vazia.
+ * Os registradores da BIU (segmentos, IP, IND, OPR, fila) chegam pelas
+ * entradas; as escritas neles saem como sinais de carga para a BIU.
+ */
+CHIP EU {
+    IN es[16], cs[16], ss[16], ds[16], ip[16], ind[16], opr[16], qByte[8], qEmpty, busDone,
+       intr, nmi, reset;
+    OUT bus[16], segLoad, segSel[2], ipLoad, indLoad, oprLoad, indUpd, indDec, indTwo,
+        busReq, reqWrite, reqIO, reqINTA, reqWord, reqSeg[2], reqSegZero, qPop, qs[2];
+
+    PARTS:
+    // =====================================================================
+    // Decodificação e sequenciamento
+    // =====================================================================
+    LoaderRegs(nFC=nFC, nPD=nPD, nSC=nSC, nDS=nDS, nHALT=nHALT, opLoad=opLoad, rmLoad=rmLoad,
+               qByte=qByte, segN=segN, segIdxLoad=segIdxLoad, repN=repN, repZLoad=repZLoad,
+               lockN=lockN, intr=intr, nmi=nmi, nmiLN=nmiLN, tfLN=tfLN, inhLN=inhLN,
+               exec=exec, sFC=sFC, sPD=sPD, sSC=sSC, sDS=sDS, sHALT=sHALT,
+               opcode=opcode, opcode[0]=op0, opcode[1]=op1, opcode[0..3]=opcc, modrm=modrm,
+               segOvr=segOvr, segOvrIdx=segOvrIdx, rep=rep, repZ=repZ, lock=lockL,
+               intrS=intrS, nmiS=nmiS, nmiPrev=nmiPrev, nmiL=nmiL, tfL=tfL, inhL=inhL);
+    InstrDecode(opcode=opcode, modrm=modrm,
+                hasModRM=hasModRM, pfxSeg=gSeg, pfxRep=gRep, pfxLock=gLock,
+                X=xv, X[0]=x0, X[1]=x1, X[2]=x2, W=wInstr,
+                mod=modv, mod[0]=mod0, mod[1]=mod1, mod3=mod3, reg=regv,
+                rm=rmv, rm[0]=rm0, rm[1]=rm1, rm[2]=rm2, dispAddr=dAddr, trAddr=tAddr);
+    LoaderLogic(sFC=sFC, sPD=sPD, sSC=sSC, sDS=sDS, sHALT=sHALT, qEmpty=qEmpty, rni=rni,
+                hltReq=mHLT, inhibitNow=inhibitNow, hasModRM=hasModRM, pfxSeg=gSeg,
+                pfxRep=gRep, pfxLock=gLock, mod3=mod3, dispAddr=dAddr, trAddr=tAddr,
+                nmi=nmiS, nmiPrev=nmiPrev, nmiL=nmiL, intr=intrS, ifl=fIF, tf=fTF, tfL=tfL,
+                inhL=inhL, segOvr=segOvr, rep=rep, lock=lockL, reset=reset,
+                nFC=nFC, nPD=nPD, nSC=nSC, nDS=nDS, nHALT=nHALT, dispatch=dispatch,
+                dispatchAddr=dispAddr, srLoad=srLoad, opLoad=opLoad, rmLoad=rmLoad,
+                pop=ldPop, firstByte=firstByte, segN=segN, segIdxLoad=segIdxLoad,
+                repN=repN, repZLoad=repZLoad, lockN=lockN, nmiLN=nmiLN, tfLN=tfLN, inhLN=inhLN);
+    // interrupção pendente (para o REP parar a tempo)
+    And(a=intrS, b=fIF, out=intrIF);
+    Or(a=nmiL, b=intrIF, out=intPend);
+
+    MicroPC(next=uNext, step=step, dispatch=dispatch, dispatchAddr=dispAddr, call=uCall,
+            srLoad=srLoad, srAddr=dAddr, reset=reset, upc=upc, sr=usr);
+    MicroNext(seq=fSEQ, cond=cond, target=fARG, step=step, upc=upc, sr=usr,
+              next=uNext, call=uCall, rni=rni);
+
+    UcodeROM(addr=upc,
+             u0[0..4]=fSRC, u0[5..9]=fDST, u0[10]=wid0, u0[11]=wid1, u0[12]=fF,
+             u0[13..15]=fSEQ,
+             u1[0..4]=fALU, u1[0]=alu0, u1[1]=alu1, u1[2]=alu2, u1[3]=alu3, u1[4]=alu4,
+             u1[5..9]=fCOND, u1[10..12]=fBUS, u1[13..15]=fSEG, u1[13]=seg0, u1[14]=seg1, u1[15]=seg2,
+             u2[0..9]=fARG, u2[10]=ind0, u2[11]=ind1, u2[12..15]=fMISC);
+
+    // ---- largura: WID 0 = W da instrução, 1 = palavra, 2 = byte ----
+    Not(in=wid1, out=nwid1);
+    Mux(a=wInstr, b=true, sel=wid0, out=w1);
+    And(a=w1, b=nwid1, out=wEff, out=reqWord, out=indTwo);
+    Not(in=wEff, out=byteMode);
+
+    Not(in=mod3, out=memOp);
+
+    // =====================================================================
+    // Espera e avanço
+    // =====================================================================
+    DMux32Way(in=true, sel=fSRC, o21=srcQ, o22=srcSQ);
+    Or(a=srcQ, b=srcSQ, out=srcIsQ);
+    And(a=srcIsQ, b=qEmpty, out=stallQ);
+    Not(in=busDone, out=notDone);
+    And(a=busReqI, b=notDone, out=stallBus);
+    Or(a=stallQ, b=stallBus, out=stall);
+    Not(in=stall, out=advance);
+    And(a=exec, b=advance, out=step);
+
+    And(a=srcIsQ, b=step, out=ucPop);
+    Or(a=ldPop, b=ucPop, out=qPop);
+    // QS: 01 primeiro byte, 11 byte seguinte, 10 fila esvaziada
+    Not(in=firstByte, out=nFirst);
+    And(a=ldPop, b=nFirst, out=ldSub);
+    Or(a=ldSub, b=ucPop, out=subsequent);
+    Or(a=firstByte, b=subsequent, out=qs[0]);
+    Or(a=subsequent, b=ipLoadI, out=qs[1]);
+
+    // =====================================================================
+    // Fontes: o barramento interno
+    // =====================================================================
+    RegSelect(code=fSRC, mod3=mod3, reg=regv, rm=rmv, op=opcode,
+              rnum=srcR, segIdx=srcSeg);
+    RegSelect(code=fDST, mod3=mod3, reg=regv, rm=rmv, op=opcode,
+              rnum=dstR, isReg=dstIsReg, segIdx=dstSeg, isSeg=dstIsSeg, isROpr=dstROpr);
+
+    RegFile8086(in=busv, wsel=dstR, wbyte=byteMode, load=regWrite,
+                ax=rAX, cx=rCX, cx=rCX2, dx=rDX, bx=rBX, sp=rSP, bp=rBP, si=rSI, di=rDI);
+    RegRead8086(ax=rAX, cx=rCX, dx=rDX, bx=rBX, sp=rSP, bp=rBP, si=rSI, di=rDI,
+                rsel=srcR, rbyte=byteMode, out=regOut);
+    Or16Way(in=rCX2, out=cxNz);
+    Not(in=cxNz, out=cxZero);
+    Mux4Way16(a=es, b=cs, c=ss, d=ds, sel=srcSeg, out=segOut);
+    Mux16(a=opr, b=regOut, sel=mod3, out=rOut);
+    Mux16(a[0..7]=qByte, b[0..7]=qByte, b[8..15]=true, sel=qByte[7], out=sq16);
+
+    Mux32Way16(in0=false, in1=regOut, in2=regOut, in3=rOut,
+               in4=regOut, in5=regOut, in6=regOut, in7=regOut,
+               in8=regOut, in9=regOut, in10=regOut, in11=regOut,
+               in12=segOut, in13=segOut, in14=segOut, in15=segOut, in16=segOut, in17=segOut,
+               in18=ip, in19=ind, in20=opr, in21[0..7]=qByte, in22=sq16,
+               in23=tmpA, in24=tmpB, in25=tmpC, in26=flags, in27=sigma, in28=true,
+               in29[0..9]=fARG, in30=false, in31=false,
+               sel=fSRC, out=busv, out=bus, out[0..7]=busLo, out[8..15]=busHi);
+
+    // =====================================================================
+    // Destinos
+    // =====================================================================
+    DMux32Way(in=step, sel=fDST,
+              o18=ipLoadI, o19=indLoad, o20=dOPR, o21=dA, o22=dB, o23=dC,
+              o24=dAL, o25=dAH, o26=dBL, o27=dBH, o28=dFlags, o29=dFlagsL, o30=dCnt);
+    Or(a=ipLoadI, b=false, out=ipLoad);
+    And(a=dstIsReg, b=step, out=regWrite);
+    And(a=dstIsSeg, b=step, out=segLoad, out=segWrite);
+    Or16(a[0..1]=dstSeg, b=false, out[0..1]=segSel);
+    And(a=dstROpr, b=step, out=dROpr);
+    Or(a=dOPR, b=dROpr, out=oprLoad);
+
+    // tmpA e tmpB: carga inteira, ou só o byte baixo/alto (montagem de imediatos)
+    Or(a=dA, b=dAL, out=aLo);
+    Or(a=dA, b=dAH, out=aHi);
+    Mux16(a[0..7]=busHi, b[0..7]=busLo, sel=dAH, out[0..7]=aHiIn);
+    RegisterW(in[0..7]=busLo, in[8..15]=aHiIn, loadLo=aLo, loadHi=aHi,
+              out=tmpA, out[7]=a7, out[15]=a15);
+    Or(a=dB, b=dBL, out=bLo);
+    Or(a=dB, b=dBH, out=bHi);
+    Mux16(a[0..7]=busHi, b[0..7]=busLo, sel=dBH, out[0..7]=bHiIn);
+    RegisterW(in[0..7]=busLo, in[8..15]=bHiIn, loadLo=bLo, loadHi=bHi,
+              out=tmpB, out[7]=b7, out[15]=b15);
+    // tmpC: carga pelo barramento ou pelo passo de multiplicação/divisão
+    Mux16(a=busv, b=cOut, sel=mdStep, out=cIn);
+    Or(a=dC, b=mdStep, out=cLoad);
+    Register(in=cIn, load=cLoad, out=tmpC, out[7]=c7, out[15]=c15);
+
+    // =====================================================================
+    // ALU e flags
+    // =====================================================================
+    // XI (01000) -> 00 X ; XS (01110) -> 11 X
+    Not(in=alu4, out=nalu4);
+    Not(in=alu2, out=nalu2);
+    Not(in=alu1, out=nalu1);
+    Not(in=alu0, out=nalu0);
+    And(a=nalu4, b=alu3, out=pre01);
+    And(a=pre01, b=nalu2, out=p010);
+    And(a=p010, b=nalu1, out=p0100);
+    And(a=p0100, b=nalu0, out=isXI);
+    And(a=pre01, b=alu2, out=p011);
+    And(a=p011, b=alu1, out=p0111);
+    And(a=p0111, b=nalu0, out=isXS);
+    Or(a=isXI, b=isXS, out=useX);
+    Mux16(a[0..4]=fALU, b[0..2]=xv, b[3]=isXS, b[4]=isXS, sel=useX, out[0..4]=effOp);
+    // MULS (10100) e DIVS (10101) também carregam tmpC
+    And(a=alu4, b=nalu1, out=m1);
+    Not(in=alu3, out=nalu3);
+    And(a=m1, b=nalu3, out=m2);
+    And(a=m2, b=alu2, out=isMulDiv);
+    And(a=isMulDiv, b=step, out=mdStep);
+
+    ALU8086(a=tmpA, b=tmpB, c=tmpC, op=effOp, byte=byteMode, cfIn=fCF, afIn=fAF,
+            out=sigma, cOut=cOut, of=aOF, sf=aSF, zf=aZF, af=aAF, pf=aPF, cf=aCF,
+            mOF=mOF, mSF=mSF, mZF=mZF, mAF=mAF, mPF=mPF, mCF=mCF);
+
+    DMux16Way(in=step, sel=fMISC, o1=mCLC, o2=mSTC, o3=mCMC, o4=mCLD, o5=mSTD, o6=mCLI,
+              o7=mSTI, o8=mCLIT, o9=mHLT, o10=mCNTW, o11=mCNTDEC, o12=mTGL12, o13=mCLRSGN,
+              o14=mTGL1, o15=mTGL2);
+    And(a=fF, b=step, out=aluWrite);
+    FlagsReg(bus=busv, loadAll=dFlags, loadLow=dFlagsL, aluWrite=aluWrite,
+             aluOF=aOF, aluSF=aSF, aluZF=aZF, aluAF=aAF, aluPF=aPF, aluCF=aCF,
+             mOF=mOF, mSF=mSF, mZF=mZF, mAF=mAF, mPF=mPF, mCF=mCF,
+             clc=mCLC, stc=mSTC, cmc=mCMC, cld=mCLD, std=mSTD, cli=mCLI, sti=mSTI,
+             clit=mCLIT, reset=reset,
+             flags=flags, of=fOF, df=fDF, ifl=fIF, tf=fTF, sf=fSF, zf=fZF, af=fAF,
+             pf=fPF, cf=fCF);
+    // carregar um segmento ou STI: sem interrupção até o fim da próxima instrução
+    Or(a=segWrite, b=mSTI, out=inhibitNow);
+
+    LoopCounter(in=busLo, load=dCnt, loadW=mCNTW, word=wEff, dec=mCNTDEC, zero=cntZero);
+
+    // sinais do IDIV/IMUL: SGN1 (quociente/produto), SGN2 (resto)
+    Not(in=sgn1, out=nsgn1);
+    Not(in=sgn2, out=nsgn2);
+    Or(a=mTGL1, b=mTGL12, out=t1);
+    Or(a=mTGL2, b=mTGL12, out=t2);
+    Mux(a=nsgn1, b=false, sel=mCLRSGN, out=g1in);
+    Or(a=t1, b=mCLRSGN, out=g1load);
+    Bit(in=g1in, load=g1load, out=sgn1);
+    Mux(a=nsgn2, b=false, sel=mCLRSGN, out=g2in);
+    Or(a=t2, b=mCLRSGN, out=g2load);
+    Bit(in=g2in, load=g2load, out=sgn2);
+
+    // =====================================================================
+    // Condições do microsequenciador
+    // =====================================================================
+    Not(in=mod1, out=nmod1);
+    Not(in=mod0, out=nmod0);
+    And(a=nmod1, b=mod0, out=isMod1);
+    And(a=mod1, b=nmod0, out=isMod2);
+    JccEval(cc=opcc, of=fOF, sf=fSF, zf=fZF, pf=fPF, cf=fCF, taken=jcc);
+    Not(in=fZF, out=nzf);
+    Mux(a=fZF, b=nzf, sel=repZ, out=repStop);       // REPE para se ZF=0, REPNE se ZF=1
+    And(a=x0, b=x1, out=x01);
+    And(a=x01, b=x2, out=xcmp);
+    Mux(a=a15, b=a7, sel=byteMode, out=aNeg);
+    Mux(a=b15, b=b7, sel=byteMode, out=bNeg);
+    Mux(a=c15, b=c7, sel=byteMode, out=cNeg);
+    Mux32Way(in0=true, in1=mod3, in2=isMod1, in3=isMod2, in4=jcc, in5=fCF, in6=fZF, in7=fOF,
+             in8=fAF, in9=cxZero, in10=cntZero, in11=wEff, in12=rep, in13=repStop,
+             in14=op0, in15=op1, in16=xcmp, in17=intPend, in18=aNeg, in19=bNeg, in20=cNeg,
+             in21=sgn1, in22=sgn2, sel=fCOND, out=cond);
+
+    // =====================================================================
+    // Pedidos de barramento à BIU
+    // =====================================================================
+    DMux8Way(in=exec, sel=fBUS, b=bRD, c=bWR, d=bIN, e=bOUT, f=bINTA, g=bRDRM, h=bWRRM);
+    Or(a=bRDRM, b=bWRRM, out=bRM);
+    And(a=bRM, b=memOp, out=bRMmem);                // rdrm/wrrm só com operando na memória
+    Or(a=bRD, b=bWR, out=r1);
+    Or(a=bIN, b=bOUT, out=r2, out=reqIO);
+    Or(a=r1, b=r2, out=r12);
+    Or(a=r12, b=bINTA, out=r3);
+    Or(a=r3, b=bRMmem, out=busReqI, out=busReq);
+    Or(a=bWR, b=bOUT, out=w12);
+    Or(a=w12, b=bWRRM, out=reqWrite);
+    Or(a=bINTA, b=false, out=reqINTA);
+
+    // segmento: SEG 0 = padrão (prefixo, ou SS se EA usa BP, senão DS),
+    // 1 ES, 2 CS, 3 SS, 4 DS, 5 zero (tabela de vetores)
+    Not(in=rm2, out=nrm2);
+    And(a=nrm2, b=rm1, out=rmBP2);                  // r/m 010 e 011: [BP+SI], [BP+DI]
+    Not(in=rm0, out=nrm0);
+    And(a=rm2, b=rm1, out=rm11x);
+    And(a=rm11x, b=nrm0, out=rm110);
+    Or(a=mod0, b=mod1, out=modNot0);
+    And(a=rm110, b=modNot0, out=rmBP6);             // r/m 110 com deslocamento: [BP+d]
+    Or(a=rmBP2, b=rmBP6, out=bpBased);
+    And(a=bpBased, b=memOp, out=bpMem);
+    And(a=bpMem, b=hasModRM, out=defSS);
+    Mux16(a[0..1]=true, b[1]=true, sel=defSS, out[0..1]=defIdx);   // DS=3 ou SS=2
+    Mux16(a[0..1]=defIdx, b[0..1]=segOvrIdx, sel=segOvr, out[0..1]=ddIdx);
+    Not(in=seg0, out=nseg0);
+    Or(a=seg1, b=seg2, out=seg12);
+    And(a=nseg0, b=seg12, out=fx0);
+    And(a=seg1, b=seg0, out=seg10);
+    Or(a=seg2, b=seg10, out=fx1);
+    Or(a=seg0, b=seg12, out=notDD);
+    Mux16(a[0..1]=ddIdx, b[0]=fx0, b[1]=fx1, sel=notDD, out[0..1]=reqSeg);
+    Not(in=seg1, out=nseg1);
+    And(a=seg2, b=nseg1, out=s10x);
+    And(a=s10x, b=seg0, out=reqSegZero);           // 101 = ZERO
+
+    // IND ± largura: 1 = +, 2 = -, 3 = conforme DF
+    Or(a=ind0, b=ind1, out=indAny);
+    And(a=indAny, b=step, out=indUpd);
+    Not(in=ind0, out=nind0);
+    And(a=ind1, b=nind0, out=indMinus);
+    And(a=ind1, b=ind0, out=indByDF);
+    And(a=indByDF, b=fDF, out=dfMinus);
+    Or(a=indMinus, b=dfMinus, out=indDec);
+}

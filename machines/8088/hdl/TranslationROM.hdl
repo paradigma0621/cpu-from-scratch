@@ -1,0 +1,36 @@
+// Gerado por tools/uasm.py -- NÃO EDITE (altere microcodigo/8086.uasm).
+/**
+ * Translation ROM: (mod, r/m) do ModR/M -> endereço µ da rotina que calcula
+ * o endereço efetivo (EA). mod=00 r/m=110 é o endereçamento direto [disp16].
+ *
+ * Implementação: rede de 16 multiplexadores (um diagrama de decisão
+ * binária com nós compartilhados). Cada Mux escolhe entre duas metades da
+ * tabela conforme um bit da entrada; as folhas são as constantes false/true.
+ */
+CHIP TranslationROM {
+    IN  mod[2], rm[3];
+    OUT addr[10];
+
+    PARTS:
+    Mux(a=false, b=true, sel=rm[0], out=n0);
+    Mux(a=false, b=n0, sel=rm[2], out=n1, out=addr[0]);
+    Mux(a=false, b=n0, sel=rm[1], out=n2);
+    Mux(a=n0, b=n2, sel=rm[2], out=n3);
+    Mux(a=false, b=true, sel=rm[1], out=n4);
+    Mux(a=n0, b=n4, sel=rm[2], out=n5);
+    Mux(a=n3, b=n5, sel=mod[0], out=n6);
+    Mux(a=n6, b=n5, sel=mod[1], out=n7, out=addr[1]);
+    Mux(a=true, b=false, sel=rm[0], out=n8);
+    Mux(a=false, b=n8, sel=rm[1], out=n9);
+    Mux(a=n4, b=n9, sel=rm[2], out=n10);
+    Mux(a=n4, b=false, sel=rm[2], out=n11);
+    Mux(a=n10, b=n11, sel=mod[0], out=n12);
+    Mux(a=n12, b=n11, sel=mod[1], out=n13, out=addr[2]);
+    Mux(a=true, b=false, sel=rm[2], out=n14, out=addr[3]);
+    Mux(a=false, b=true, sel=rm[2], out=n15, out=addr[4]);
+    And(a=false, b=false, out=addr[5]);
+    And(a=false, b=false, out=addr[6]);
+    And(a=false, b=false, out=addr[7]);
+    And(a=false, b=false, out=addr[8]);
+    And(a=false, b=false, out=addr[9]);
+}

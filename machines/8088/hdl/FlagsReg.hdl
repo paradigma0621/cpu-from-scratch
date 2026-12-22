@@ -1,0 +1,104 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Registrador de flags do 8086.
+ *   bit: 15-12  11  10  9   8   7   6   5   4   3   2   1   0
+ *        1111   OF  DF  IF  TF  SF  ZF  0   AF  0   PF  1   CF
+ * (no 8086 os bits 12-15 e o bit 1 são sempre lidos como 1)
+ *
+ * Quem pode escrever (uma fonte por ciclo):
+ *   loadAll   todas as flags vêm de bus (POPF, IRET)
+ *   loadLow   SF ZF AF PF CF vêm de bus (SAHF)
+ *   aluWrite  as flags com máscara m* = 1 recebem os valores da ALU
+ *   clc stc cmc cld std cli sti   instruções de flag
+ *   clit      IF = TF = 0 (entrada de interrupção)
+ *   reset     zera tudo
+ */
+CHIP FlagsReg {
+    IN bus[16], loadAll, loadLow, aluWrite,
+       aluOF, aluSF, aluZF, aluAF, aluPF, aluCF,
+       mOF, mSF, mZF, mAF, mPF, mCF,
+       clc, stc, cmc, cld, std, cli, sti, clit, reset;
+    OUT flags[16], of, df, ifl, tf, sf, zf, af, pf, cf;
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    Or(a=loadAll, b=loadLow, out=fromBus);
+
+    // ---- CF ----
+    And(a=aluWrite, b=mCF, out=uCF);
+    Not(in=cfQ, out=ncf);
+    Mux(a=stc, b=ncf, sel=cmc, out=cfOp);           // clc -> 0, stc -> 1, cmc -> !cf
+    Mux(a=cfOp, b=aluCF, sel=uCF, out=cf1);
+    Mux(a=cf1, b=bus[0], sel=fromBus, out=cf2);
+    Or(a=clc, b=stc, out=cfo1);
+    Or(a=cfo1, b=cmc, out=cfo2);
+    Or(a=cfo2, b=uCF, out=cfo3);
+    Or(a=cfo3, b=fromBus, out=cfo4);
+    Or(a=cfo4, b=reset, out=ldCF);
+    And(a=cf2, b=nreset, out=cfIn);
+    Bit(in=cfIn, load=ldCF, out=cf, out=cfQ);
+
+    // ---- PF AF ZF SF: barramento (POPF/SAHF) ou ALU ----
+    And(a=aluWrite, b=mPF, out=uPF);
+    Mux(a=aluPF, b=bus[2], sel=fromBus, out=pf1);
+    Or(a=uPF, b=fromBus, out=pfo);
+    Or(a=pfo, b=reset, out=ldPF);
+    And(a=pf1, b=nreset, out=pfIn);
+    Bit(in=pfIn, load=ldPF, out=pf, out=pfQ);
+
+    And(a=aluWrite, b=mAF, out=uAF);
+    Mux(a=aluAF, b=bus[4], sel=fromBus, out=af1);
+    Or(a=uAF, b=fromBus, out=afo);
+    Or(a=afo, b=reset, out=ldAF);
+    And(a=af1, b=nreset, out=afIn);
+    Bit(in=afIn, load=ldAF, out=af, out=afQ);
+
+    And(a=aluWrite, b=mZF, out=uZF);
+    Mux(a=aluZF, b=bus[6], sel=fromBus, out=zf1);
+    Or(a=uZF, b=fromBus, out=zfo);
+    Or(a=zfo, b=reset, out=ldZF);
+    And(a=zf1, b=nreset, out=zfIn);
+    Bit(in=zfIn, load=ldZF, out=zf, out=zfQ);
+
+    And(a=aluWrite, b=mSF, out=uSF);
+    Mux(a=aluSF, b=bus[7], sel=fromBus, out=sf1);
+    Or(a=uSF, b=fromBus, out=sfo);
+    Or(a=sfo, b=reset, out=ldSF);
+    And(a=sf1, b=nreset, out=sfIn);
+    Bit(in=sfIn, load=ldSF, out=sf, out=sfQ);
+
+    // ---- OF: POPF/IRET ou ALU (o SAHF não mexe) ----
+    And(a=aluWrite, b=mOF, out=uOF);
+    Mux(a=aluOF, b=bus[11], sel=loadAll, out=of1);
+    Or(a=uOF, b=loadAll, out=ofo);
+    Or(a=ofo, b=reset, out=ldOF);
+    And(a=of1, b=nreset, out=ofIn);
+    Bit(in=ofIn, load=ldOF, out=of, out=ofQ);
+
+    // ---- TF: POPF/IRET; clit zera ----
+    And(a=bus[8], b=loadAll, out=tf1);
+    Or(a=loadAll, b=clit, out=tfo);
+    Or(a=tfo, b=reset, out=ldTF);
+    And(a=tf1, b=nreset, out=tfIn);
+    Bit(in=tfIn, load=ldTF, out=tf, out=tfQ);
+
+    // ---- IF: POPF/IRET, cli, sti; clit zera ----
+    Mux(a=sti, b=bus[9], sel=loadAll, out=if1);
+    Or(a=loadAll, b=cli, out=ifo1);
+    Or(a=ifo1, b=sti, out=ifo2);
+    Or(a=ifo2, b=clit, out=ifo3);
+    Or(a=ifo3, b=reset, out=ldIF);
+    And(a=if1, b=nreset, out=ifIn);
+    Bit(in=ifIn, load=ldIF, out=ifl, out=ifQ);
+
+    // ---- DF: POPF/IRET, cld, std ----
+    Mux(a=std, b=bus[10], sel=loadAll, out=df1);
+    Or(a=loadAll, b=cld, out=dfo1);
+    Or(a=dfo1, b=std, out=dfo2);
+    Or(a=dfo2, b=reset, out=ldDF);
+    And(a=df1, b=nreset, out=dfIn);
+    Bit(in=dfIn, load=ldDF, out=df, out=dfQ);
+
+    Or16(a[0]=cfQ, a[1]=true, a[2]=pfQ, a[4]=afQ, a[6]=zfQ, a[7]=sfQ, a[8]=tfQ,
+         a[9]=ifQ, a[10]=dfQ, a[11]=ofQ, a[12..15]=true, b=false, out=flags);
+}

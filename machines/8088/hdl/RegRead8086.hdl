@@ -1,0 +1,16 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Porta de leitura dos registradores gerais (combinacional).
+ *   rbyte=0: out = registrador rsel (AX CX DX BX SP BP SI DI)
+ *   rbyte=1: out = byte rsel (AL CL DL BL AH CH DH BH), com zeros em cima
+ */
+CHIP RegRead8086 {
+    IN ax[16], cx[16], dx[16], bx[16], sp[16], bp[16], si[16], di[16], rsel[3], rbyte;
+    OUT out[16];
+
+    PARTS:
+    Mux8Way16(a=ax, b=cx, c=dx, d=bx, e=sp, f=bp, g=si, h=di, sel=rsel, out=wordOut);
+    Mux4Way16(a=ax, b=cx, c=dx, d=bx, sel=rsel[0..1], out[0..7]=brLo, out[8..15]=brHi);
+    Mux16(a[0..7]=brLo, b[0..7]=brHi, sel=rsel[2], out[0..7]=byteVal);
+    Mux16(a=wordOut, b[0..7]=byteVal, sel=rbyte, out=out);
+}

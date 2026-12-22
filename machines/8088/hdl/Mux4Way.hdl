@@ -1,0 +1,14 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Multiplexador de 4 entradas de 1 bit.
+ * out = a se sel=00, b se sel=01, c se sel=10, d se sel=11
+ */
+CHIP Mux4Way {
+    IN a, b, c, d, sel[2];
+    OUT out;
+
+    PARTS:
+    Mux(a=a, b=b, sel=sel[0], out=ab);
+    Mux(a=c, b=d, sel=sel[0], out=cd);
+    Mux(a=ab, b=cd, sel=sel[1], out=out);
+}

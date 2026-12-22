@@ -1,0 +1,66 @@
+// Gerado por tools/uasm.py -- NÃO EDITE (altere microcodigo/8086.uasm).
+/**
+ * Group Decode ROM: classifica o opcode.
+ *   modrm     a instrução tem byte ModR/M
+ *   pfxSeg    prefixo de segmento (26 2E 36 3E)
+ *   pfxRep    prefixo REP/REPNE (F2 F3)
+ *   pfxLock   prefixo LOCK (F0 F1)
+ *   xReg      a operação da ALU (X) vem do campo reg do ModR/M
+ *             (senão vem dos bits 5..3 do opcode)
+ *   wBit3     o bit de largura W é o bit 3 do opcode (MOV reg,imm)
+ *             (senão é o bit 0)
+ *
+ * Implementação: rede de 44 multiplexadores (um diagrama de decisão
+ * binária com nós compartilhados). Cada Mux escolhe entre duas metades da
+ * tabela conforme um bit da entrada; as folhas são as constantes false/true.
+ */
+CHIP GroupDecodeROM {
+    IN  opcode[8];
+    OUT modrm, pfxSeg, pfxRep, pfxLock, xReg, wBit3;
+
+    PARTS:
+    Mux(a=true, b=false, sel=opcode[2], out=n0);
+    Mux(a=n0, b=false, sel=opcode[6], out=n1);
+    Mux(a=true, b=false, sel=opcode[4], out=n2);
+    Mux(a=n2, b=false, sel=opcode[5], out=n3);
+    Mux(a=false, b=true, sel=opcode[2], out=n4);
+    Mux(a=n4, b=false, sel=opcode[3], out=n5);
+    Mux(a=n0, b=true, sel=opcode[3], out=n6);
+    Mux(a=n5, b=n6, sel=opcode[4], out=n7);
+    Mux(a=false, b=true, sel=opcode[1], out=n8);
+    Mux(a=false, b=n8, sel=opcode[2], out=n9);
+    Mux(a=false, b=n9, sel=opcode[4], out=n10);
+    Mux(a=n7, b=n10, sel=opcode[5], out=n11);
+    Mux(a=n3, b=n11, sel=opcode[6], out=n12);
+    Mux(a=n1, b=n12, sel=opcode[7], out=n13, out=modrm);
+    Mux(a=true, b=false, sel=opcode[0], out=n14);
+    Mux(a=false, b=n14, sel=opcode[1], out=n15);
+    Mux(a=false, b=n15, sel=opcode[2], out=n16);
+    Mux(a=false, b=n16, sel=opcode[5], out=n17);
+    Mux(a=n17, b=false, sel=opcode[6], out=n18);
+    Mux(a=n18, b=false, sel=opcode[7], out=n19, out=pfxSeg);
+    Mux(a=n8, b=false, sel=opcode[2], out=n20);
+    Mux(a=n20, b=false, sel=opcode[3], out=n21);
+    Mux(a=false, b=n21, sel=opcode[4], out=n22);
+    Mux(a=false, b=n22, sel=opcode[5], out=n23);
+    Mux(a=false, b=n23, sel=opcode[6], out=n24);
+    Mux(a=false, b=n24, sel=opcode[7], out=n25, out=pfxRep);
+    Mux(a=true, b=false, sel=opcode[1], out=n26);
+    Mux(a=n26, b=false, sel=opcode[2], out=n27);
+    Mux(a=n27, b=false, sel=opcode[3], out=n28);
+    Mux(a=false, b=n28, sel=opcode[4], out=n29);
+    Mux(a=false, b=n29, sel=opcode[5], out=n30);
+    Mux(a=false, b=n30, sel=opcode[6], out=n31);
+    Mux(a=false, b=n31, sel=opcode[7], out=n32, out=pfxLock);
+    Mux(a=n0, b=false, sel=opcode[3], out=n33);
+    Mux(a=n33, b=false, sel=opcode[4], out=n34);
+    Mux(a=n34, b=false, sel=opcode[5], out=n35);
+    Mux(a=false, b=n33, sel=opcode[4], out=n36);
+    Mux(a=n36, b=false, sel=opcode[5], out=n37);
+    Mux(a=n35, b=n37, sel=opcode[6], out=n38);
+    Mux(a=false, b=n38, sel=opcode[7], out=n39, out=xReg);
+    Mux(a=false, b=true, sel=opcode[4], out=n40);
+    Mux(a=false, b=n40, sel=opcode[5], out=n41);
+    Mux(a=n41, b=false, sel=opcode[6], out=n42);
+    Mux(a=false, b=n42, sel=opcode[7], out=n43, out=wBit3);
+}

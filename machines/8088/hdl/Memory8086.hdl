@@ -1,0 +1,66 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * Memória de 1 MB do computador, organizada em palavras de 16 bits (o 8086
+ * tem barramento de dados de 16 bits):
+ *   00000-EFFFF  RAM  (30 x RAM16K = 960 KB)
+ *   F0000-FFFFF  ROM  (ROM32K = 64 KB: BIOS/monitor; o reset começa em FFFF0)
+ * Endereço de 20 bits = addrHi (A19..A16) + addr (A15..A0).
+ * A palavra lida contém o byte do endereço par em out[0..7] e o do ímpar em
+ * out[8..15]. Na escrita, só os bytes habilitados mudam:
+ *   byte baixo (par) se A0 = 0;  byte alto (ímpar) se bhe = 1.
+ * Como o RAM16K grava a palavra inteira, a escrita de um byte combina o
+ * byte novo com o outro byte já guardado (leitura-modificação-escrita).
+ */
+CHIP Memory8086 {
+    IN addr[16], addrHi[4], bhe, in[16], write;
+    OUT out[16];
+
+    PARTS:
+    // banco de 32 KB = A19..A15; dentro do banco, a palavra = A14..A1
+    Or16(a[0..13]=addr[1..14], b=false, out[0..13]=wordAddr);
+    Or16(a[0]=addr[15], a[1..4]=addrHi, b=false, out[0..4]=bank);
+    And(a=addrHi[3], b=addrHi[2], out=h32);
+    And(a=addrHi[1], b=addrHi[0], out=h10);
+    And(a=h32, b=h10, out=isROM);                 // F0000-FFFFF
+    Not(in=isROM, out=isRAM);
+    And(a=write, b=isRAM, out=ramWrite);
+    DMux32Way(in=ramWrite, sel=bank, o0=ld0, o1=ld1, o2=ld2, o3=ld3, o4=ld4, o5=ld5, o6=ld6, o7=ld7, o8=ld8, o9=ld9, o10=ld10, o11=ld11, o12=ld12, o13=ld13, o14=ld14, o15=ld15, o16=ld16, o17=ld17, o18=ld18, o19=ld19, o20=ld20, o21=ld21, o22=ld22, o23=ld23, o24=ld24, o25=ld25, o26=ld26, o27=ld27, o28=ld28, o29=ld29);
+    RAM16K(in=wv, load=ld0, address=wordAddr, out=m0);
+    RAM16K(in=wv, load=ld1, address=wordAddr, out=m1);
+    RAM16K(in=wv, load=ld2, address=wordAddr, out=m2);
+    RAM16K(in=wv, load=ld3, address=wordAddr, out=m3);
+    RAM16K(in=wv, load=ld4, address=wordAddr, out=m4);
+    RAM16K(in=wv, load=ld5, address=wordAddr, out=m5);
+    RAM16K(in=wv, load=ld6, address=wordAddr, out=m6);
+    RAM16K(in=wv, load=ld7, address=wordAddr, out=m7);
+    RAM16K(in=wv, load=ld8, address=wordAddr, out=m8);
+    RAM16K(in=wv, load=ld9, address=wordAddr, out=m9);
+    RAM16K(in=wv, load=ld10, address=wordAddr, out=m10);
+    RAM16K(in=wv, load=ld11, address=wordAddr, out=m11);
+    RAM16K(in=wv, load=ld12, address=wordAddr, out=m12);
+    RAM16K(in=wv, load=ld13, address=wordAddr, out=m13);
+    RAM16K(in=wv, load=ld14, address=wordAddr, out=m14);
+    RAM16K(in=wv, load=ld15, address=wordAddr, out=m15);
+    RAM16K(in=wv, load=ld16, address=wordAddr, out=m16);
+    RAM16K(in=wv, load=ld17, address=wordAddr, out=m17);
+    RAM16K(in=wv, load=ld18, address=wordAddr, out=m18);
+    RAM16K(in=wv, load=ld19, address=wordAddr, out=m19);
+    RAM16K(in=wv, load=ld20, address=wordAddr, out=m20);
+    RAM16K(in=wv, load=ld21, address=wordAddr, out=m21);
+    RAM16K(in=wv, load=ld22, address=wordAddr, out=m22);
+    RAM16K(in=wv, load=ld23, address=wordAddr, out=m23);
+    RAM16K(in=wv, load=ld24, address=wordAddr, out=m24);
+    RAM16K(in=wv, load=ld25, address=wordAddr, out=m25);
+    RAM16K(in=wv, load=ld26, address=wordAddr, out=m26);
+    RAM16K(in=wv, load=ld27, address=wordAddr, out=m27);
+    RAM16K(in=wv, load=ld28, address=wordAddr, out=m28);
+    RAM16K(in=wv, load=ld29, address=wordAddr, out=m29);
+    Mux32Way16(in0=m0, in1=m1, in2=m2, in3=m3, in4=m4, in5=m5, in6=m6, in7=m7, in8=m8, in9=m9, in10=m10, in11=m11, in12=m12, in13=m13, in14=m14, in15=m15, in16=m16, in17=m17, in18=m18, in19=m19, in20=m20, in21=m21, in22=m22, in23=m23, in24=m24, in25=m25, in26=m26, in27=m27, in28=m28, in29=m29, sel=bank, out=ramOut, out[0..7]=oldLo, out[8..15]=oldHi);
+    ROM32K(address=addr[1..15], out=romOut);
+    Mux16(a=ramOut, b=romOut, sel=isROM, out=out);
+
+    // combina o(s) byte(s) novo(s) com a palavra atual
+    Mux16(a[0..7]=in[0..7], b[0..7]=oldLo, sel=addr[0], out[0..7]=newLo);
+    Mux16(a[0..7]=oldHi, b[0..7]=in[8..15], sel=bhe, out[0..7]=newHi);
+    Or16(a[0..7]=newLo, a[8..15]=newHi, b=false, out=wv);
+}

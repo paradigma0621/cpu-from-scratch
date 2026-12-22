@@ -1,0 +1,177 @@
+// Computador 8086 -- camada 2 (aritmética)
+/**
+ * ALU do 8086. Opera sobre a (tmpA) e b (tmpB) em 8 bits (byte=1) ou 16 bits.
+ * c (tmpC) só é usado nos passos de multiplicação/divisão.
+ *
+ * op (já resolvido pela EU: XI vira 0..7 e XS vira 24..31):
+ *    0 ADD   1 OR    2 ADC   3 SBB   4 AND   5 SUB   6 XOR   7 CMP
+ *    9 INC  10 DEC  11 NEG  12 NOT  13 PASS
+ *   15 DAA  16 DAS  17 AAA  18 AAS  19 SEXT (preenche com o sinal de a)
+ *   20 MULS (um passo de multiplicação)   21 DIVS (um passo de divisão)
+ *   22 NEF  (CF = OF = (a != b))
+ *   24 ROL  25 ROR  26 RCL  27 RCR  28 SHL  29 SHR  30 SETMO  31 SAR
+ *
+ * Passo de multiplicação (a = parte alta, c = parte baixa/multiplicador):
+ *     s = a + (c[0] ? b : 0);   out = {vai-um, s >> 1};   cOut = {s[0], c >> 1}
+ * Passo de divisão (a = resto parcial, c = dividendo/quociente):
+ *     x = {a, c[msb]};  se x >= b: out = x - b, q = 1  senão out = x, q = 0
+ *     cOut = {c << 1, q}
+ *
+ * Saídas de flag: valor (of sf zf af pf cf) e máscara (m*): só as flags com
+ * máscara 1 são gravadas. O resultado em modo byte tem o byte alto = 0.
+ */
+CHIP ALU8086 {
+    IN a[16], b[16], c[16], op[5], byte, cfIn, afIn;
+    OUT out[16], cOut[16],
+        of, sf, zf, af, pf, cf,
+        mOF, mSF, mZF, mAF, mPF, mCF;
+
+    PARTS:
+    // ---- decodificação da operação ----
+    DMux32Way(in=true, sel=op,
+              o0=opADD, o1=opOR, o2=opADC, o3=opSBB, o4=opAND, o5=opSUB, o6=opXOR, o7=opCMP,
+              o9=opINC, o10=opDEC, o11=opNEG, o12=opNOT, o13=opPASS,
+              o15=opDAA, o16=opDAS, o17=opAAA, o18=opAAS, o19=opSEXT,
+              o20=opMULS, o21=opDIVS, o22=opNEF);
+    And(a=op[4], b=op[3], out=cShift);
+    Not(in=op[2], out=nop2);
+    And(a=cShift, b=nop2, out=cRot);
+
+    Or(a=opADD, b=opADC, out=add2);
+    Or(a=opSUB, b=opSBB, out=sub2);
+    Or(a=sub2, b=opCMP, out=sub3);
+    Or(a=add2, b=sub3, out=twoOp);           // ADD ADC SUB SBB CMP
+    Or(a=opINC, b=opDEC, out=incdec);
+    Or(a=twoOp, b=incdec, out=ar1);
+    Or(a=ar1, b=opNEG, out=cArith);
+    Or(a=opAND, b=opOR, out=lg1);
+    Or(a=lg1, b=opXOR, out=cLogic);
+    Or(a=opDAA, b=opDAS, out=cDA);
+    Or(a=opAAA, b=opAAS, out=cAA);
+    Or(a=cDA, b=cAA, out=cAdj);
+    Or(a=opDAS, b=opAAS, out=adjSub);
+
+    // subtração (y invertido, CF/AF = "pede emprestado")
+    Or(a=sub3, b=opDEC, out=st1);
+    Or(a=st1, b=opNEG, out=st2);
+    Or(a=st2, b=opDIVS, out=st3);
+    Or(a=st3, b=adjSub, out=subType);
+
+    // ---- operandos do somador ----
+    Mux(a=c[15], b=c[7], sel=byte, out=cMsb);
+    Mux16(a=a, b[0]=cMsb, b[1..15]=a[0..14], sel=opDIVS, out=xa);
+    Mux16(a=xa, b=false, sel=opNEG, out=x);
+
+    Or(a=twoOp, b=opDIVS, out=yB);
+    And(a=opMULS, b=c[0], out=mulAdd);
+    Or(a=yB, b=mulAdd, out=useB);
+    Mux16(a=false, b=b, sel=useB, out=bPart);
+    Mux16(a=false, b=a, sel=opNEG, out=aPart);
+    DecimalAdjust(al=a[0..7], af=afIn, cf=cfIn, ascii=cAA,
+                  corr=corr, lowAdj=lowAdj, highAdj=highAdj);
+    Mux16(a=false, b[0..7]=corr, sel=cAdj, out=corrPart);
+    Or16(a=bPart, b=aPart, out=ys1);
+    Or16(a=ys1, b=corrPart, out=ys2);
+    Or16(a=ys2, b[0]=incdec, out=ysel);
+    Not16(in=ysel, out=nysel);
+    Mux16(a=ysel, b=nysel, sel=subType, out=y);
+
+    // vai-um de entrada: subType xor (CF em ADC/SBB)
+    Or(a=opADC, b=opSBB, out=useCf);
+    And(a=useCf, b=cfIn, out=cfUse);
+    Xor(a=subType, b=cfUse, out=cin);
+
+    Adder16C(a=x, b=y, cin=cin, out=s, out[0]=s0, out[1..7]=s1to7, out[8]=s8,
+             out[9..15]=s9to15, out[0..3]=s0to3, out[0..7]=sLo,
+             c3=c3, c6=c6, c7=c7, c14=c14, c15=c15);
+    Mux(a=c15, b=c7, sel=byte, out=co);
+    Mux(a=c14, b=c6, sel=byte, out=ci);
+    Xor(a=subType, b=co, out=arCF);
+    Xor(a=subType, b=c3, out=arAF);
+    Xor(a=ci, b=co, out=arOF);
+
+    // ---- unidades auxiliares ----
+    And16(a=a, b=b, out=andR);
+    Or16(a=a, b=b, out=orR);
+    Xor16(a=a, b=b, out=xorR, out[0..7]=xorLo);
+    Mux16(a=andR, b=orR, sel=opOR, out=lg2);
+    Mux16(a=lg2, b=xorR, sel=opXOR, out=logicR);
+    Not16(in=a, out=notA);
+    Mux(a=a[15], b=a[7], sel=byte, out=aMsb);
+    Mux16(a=false, b=true, sel=aMsb, out=fillA);
+    Shifter8086(a=a, kind=op[0..2], byte=byte, cfIn=cfIn, out=shR, cf=shCF, of=shOF);
+
+    // AAA/AAS: só o dígito baixo
+    Or16(a[0..3]=s0to3, b=false, out=aaR);
+
+    // passo de multiplicação
+    Mux(a=s8, b=c7, sel=byte, out=m7);
+    Mux(a=c[8], b=s0, sel=byte, out=mc7);
+    // passo de divisão: q = bit que saiu de a  ou  "não pediu emprestado"
+    Mux(a=a[15], b=a[7], sel=byte, out=aTop);
+    Or(a=aTop, b=co, out=q);
+    Mux16(a=x, b=s, sel=q, out=divR);
+    Mux16(a[0..6]=c[1..7], a[7]=mc7, a[8..14]=c[9..15], a[15]=s0,
+          b[0]=q, b[1..15]=c[0..14], sel=opDIVS, out=cOut);
+
+    // ---- seleção do resultado ----
+    Mux16(a=s, b=aaR, sel=cAA, out=r1);
+    Mux16(a=r1, b=logicR, sel=cLogic, out=r2);
+    Mux16(a=r2, b=notA, sel=opNOT, out=r3);
+    Or(a=opPASS, b=opNEF, out=passA);
+    Mux16(a=r3, b=a, sel=passA, out=r4);
+    Mux16(a=r4, b=fillA, sel=opSEXT, out=r5);
+    Mux16(a=r5, b=shR, sel=cShift, out=r6);
+    Mux16(a=r6, b[0..6]=s1to7, b[7]=m7, b[8..14]=s9to15, b[15]=c15, sel=opMULS, out=r7);
+    Mux16(a=r7, b=divR, sel=opDIVS, out[0..7]=resLo, out[8..15]=resHi);
+    Mux16(a[0..7]=resLo, a[8..15]=resHi, b[0..7]=resLo, b[8..15]=false, sel=byte,
+          out=out, out=fin, out[0..7]=finLo, out[7]=fin7, out[15]=fin15);
+
+    // ---- flags ----
+    Mux(a=fin15, b=fin7, sel=byte, out=sf);
+    Or8Way(in=finLo, out=nzLo);
+    Or16Way(in=fin, out=nzW);
+    Mux(a=nzW, b=nzLo, sel=byte, out=nz);
+    Not(in=nz, out=zf);
+    Parity8(in=finLo, even=pf);
+
+    // NEF: a != b (na largura)
+    Or8Way(in=xorLo, out=neLo);
+    Or16Way(in=xorR, out=neW);
+    Mux(a=neW, b=neLo, sel=byte, out=ne);
+    And(a=opNEF, b=ne, out=neFlag);
+
+    // CF
+    And(a=cArith, b=arCF, out=cf1);
+    And(a=cDA, b=highAdj, out=cf2);
+    And(a=cAA, b=lowAdj, out=cf3);
+    And(a=cShift, b=shCF, out=cf4);
+    Or(a=cf1, b=cf2, out=cf12);
+    Or(a=cf3, b=cf4, out=cf34);
+    Or(a=cf12, b=cf34, out=cf1234);
+    Or(a=cf1234, b=neFlag, out=cf);
+    // OF
+    Or(a=cArith, b=cAdj, out=arLike);
+    And(a=arLike, b=arOF, out=of1);
+    And(a=cShift, b=shOF, out=of2);
+    Or(a=of1, b=of2, out=of12);
+    Or(a=of12, b=neFlag, out=of);
+    // AF
+    And(a=cArith, b=arAF, out=af1);
+    And(a=cAdj, b=lowAdj, out=af2);
+    Or(a=af1, b=af2, out=af);
+
+    // ---- máscaras ----
+    Not(in=incdec, out=nIncdec);
+    And(a=cArith, b=nIncdec, out=mc1);
+    Or(a=cLogic, b=cAdj, out=lgAdj);
+    Or(a=mc1, b=lgAdj, out=mc2);
+    Or(a=mc2, b=cShift, out=mc3);
+    Or(a=mc3, b=opNEF, out=mCF);
+    Or(a=cArith, b=lgAdj, out=mo1);
+    Or(a=mo1, b=cShift, out=mo2);
+    Or(a=mo2, b=opNEF, out=mOF);
+    Not(in=cRot, out=nRot);
+    And(a=cShift, b=nRot, out=shNoRot);
+    Or(a=mo1, b=shNoRot, out=mSF, out=mZF, out=mAF, out=mPF);
+}

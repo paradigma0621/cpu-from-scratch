@@ -1,0 +1,13 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Demultiplexador de 1 para 16: o<sel> = in, as demais saídas = 0.
+ */
+CHIP DMux16Way {
+    IN in, sel[4];
+    OUT o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14, o15;
+
+    PARTS:
+    DMux(in=in, sel=sel[3], a=g0, b=g1);
+    DMux8Way(in=g0, sel=sel[0..2], a=o0, b=o1, c=o2, d=o3, e=o4, f=o5, g=o6, h=o7);
+    DMux8Way(in=g1, sel=sel[0..2], a=o8, b=o9, c=o10, d=o11, e=o12, f=o13, g=o14, h=o15);
+}

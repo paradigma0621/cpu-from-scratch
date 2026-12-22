@@ -1,0 +1,37 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Registradores gerais do 8086: AX CX DX BX SP BP SI DI (números 0..7),
+ * com uma porta de escrita de 16 ou 8 bits. A leitura (combinacional) fica
+ * em RegRead8086.
+ * Em modo byte (wbyte=1) a numeração é a do 8086:
+ *   0 AL  1 CL  2 DL  3 BL  4 AH  5 CH  6 DH  7 BH
+ * Se load, o registrador (ou o byte) wsel recebe in (o byte vem de in[0..7]).
+ */
+CHIP RegFile8086 {
+    IN in[16], wsel[3], wbyte, load;
+    OUT ax[16], cx[16], dx[16], bx[16], sp[16], bp[16], si[16], di[16];
+
+    PARTS:
+    Not(in=wbyte, out=wword);
+    And(a=wsel[2], b=wword, out=widx2);             // em byte, AH..BH estão nos regs 0..3
+    DMux8Way(in=load, sel[0..1]=wsel[0..1], sel[2]=widx2,
+             a=ld0, b=ld1, c=ld2, d=ld3, e=ld4, f=ld5, g=ld6, h=ld7);
+    Not(in=wsel[2], out=nw2);
+    Or(a=wword, b=nw2, out=selLo);                  // escreve o byte baixo?
+    Or(a=wword, b=wsel[2], out=selHi);              // escreve o byte alto?
+    And(a=ld0, b=selLo, out=lo0);  And(a=ld0, b=selHi, out=hi0);
+    And(a=ld1, b=selLo, out=lo1);  And(a=ld1, b=selHi, out=hi1);
+    And(a=ld2, b=selLo, out=lo2);  And(a=ld2, b=selHi, out=hi2);
+    And(a=ld3, b=selLo, out=lo3);  And(a=ld3, b=selHi, out=hi3);
+    // em byte, o byte alto recebe in[0..7]
+    Mux16(a[0..7]=in[8..15], b[0..7]=in[0..7], sel=wbyte, out[0..7]=hiData);
+
+    RegisterW(in[0..7]=in[0..7], in[8..15]=hiData, loadLo=lo0, loadHi=hi0, out=ax);
+    RegisterW(in[0..7]=in[0..7], in[8..15]=hiData, loadLo=lo1, loadHi=hi1, out=cx);
+    RegisterW(in[0..7]=in[0..7], in[8..15]=hiData, loadLo=lo2, loadHi=hi2, out=dx);
+    RegisterW(in[0..7]=in[0..7], in[8..15]=hiData, loadLo=lo3, loadHi=hi3, out=bx);
+    RegisterW(in=in, loadLo=ld4, loadHi=ld4, out=sp);
+    RegisterW(in=in, loadLo=ld5, loadHi=ld5, out=bp);
+    RegisterW(in=in, loadLo=ld6, loadHi=ld6, out=si);
+    RegisterW(in=in, loadLo=ld7, loadHi=ld7, out=di);
+}

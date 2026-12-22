@@ -1,0 +1,23 @@
+// Computador 8086 -- camada 3 (memória)
+/**
+ * Registradores de segmento da BIU: ES CS SS DS (números 0..3).
+ * Se load, o registrador wsel recebe in.
+ * reset: CS = FFFFh e os demais = 0 (o 8086 começa em FFFF:0000).
+ */
+CHIP SegRegs {
+    IN in[16], wsel[2], load, reset;
+    OUT es[16], cs[16], ss[16], ds[16];
+
+    PARTS:
+    DMux4Way(in=load, sel=wsel, a=l0, b=l1, c=l2, d=l3);
+    Or(a=l0, b=reset, out=ld0);
+    Or(a=l1, b=reset, out=ld1);
+    Or(a=l2, b=reset, out=ld2);
+    Or(a=l3, b=reset, out=ld3);
+    Mux16(a=in, b=false, sel=reset, out=in0);
+    Mux16(a=in, b=true, sel=reset, out=in1);
+    Register(in=in0, load=ld0, out=es);
+    Register(in=in1, load=ld1, out=cs);
+    Register(in=in0, load=ld2, out=ss);
+    Register(in=in0, load=ld3, out=ds);
+}

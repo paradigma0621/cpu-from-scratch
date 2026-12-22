@@ -1,0 +1,122 @@
+// Computador 8086 -- camada 4 (CPU)
+/**
+ * Lógica do loader (combinacional): busca os bytes iniciais de cada instrução
+ * na fila e desvia o microsequenciador para a rotina certa -- o "loader" do
+ * 8086. O estado fica em LoaderRegs.
+ *
+ *   FC   espera o 1º byte na fila e o guarda em opcode
+ *   PD   decodifica: prefixo -> registra e volta a FC; com ModR/M -> SC;
+ *        sem ModR/M -> despacha (Dispatch ROM)
+ *   SC   espera o byte ModR/M
+ *   DS   despacha; se o operando está na memória (mod != 11), entra antes na
+ *        rotina de EA (Translation ROM), com retorno (SR) para a instrução
+ *   HALT parado (HLT) até chegar NMI ou INTR
+ *   EXEC o microcódigo executa até "rni" (fim da instrução)
+ * No rni verifica interrupções: NMI > INTR (se IF) > passo-a-passo (TF no
+ * início da instrução) -- exceto logo após carregar um segmento ou STI.
+ * As rotinas fixas ficam em 1 (INTR), 2 (NMI) e 3 (TF). Os prefixos valem
+ * até o rni.
+ */
+CHIP LoaderLogic {
+    IN sFC, sPD, sSC, sDS, sHALT, qEmpty, rni, hltReq, inhibitNow,
+       hasModRM, pfxSeg, pfxRep, pfxLock, mod3, dispAddr[10], trAddr[10],
+       nmi, nmiPrev, nmiL, intr, ifl, tf, tfL, inhL, segOvr, rep, lock, reset;
+    OUT nFC, nPD, nSC, nDS, nHALT, dispatch, dispatchAddr[10], srLoad,
+        opLoad, rmLoad, pop, firstByte, segN, segIdxLoad, repN, repZLoad, lockN,
+        nmiLN, tfLN, inhLN;
+
+    PARTS:
+    Not(in=reset, out=nreset);
+    Not(in=qEmpty, out=qAvail);
+    And(a=sFC, b=qAvail, out=fcPop, out=opLoad);
+    And(a=sSC, b=qAvail, out=scPop, out=rmLoad);
+    Or(a=fcPop, b=scPop, out=pop);
+
+    Or(a=pfxSeg, b=pfxRep, out=g1);
+    Or(a=g1, b=pfxLock, out=isPrefix);
+    Not(in=isPrefix, out=notPrefix);
+    And(a=sPD, b=isPrefix, out=pdPrefix);
+    And(a=sPD, b=notPrefix, out=pdInstr);
+    And(a=pdInstr, b=hasModRM, out=pdModrm);
+    Not(in=hasModRM, out=noModrm);
+    And(a=pdInstr, b=noModrm, out=pdDispatch);
+    Not(in=mod3, out=memOp);
+    And(a=sDS, b=memOp, out=dsEA, out=srLoad);
+
+    // ---- interrupções ----
+    Not(in=nmiPrev, out=nNmiPrev);
+    And(a=nmi, b=nNmiPrev, out=nmiEdge);
+    And(a=intr, b=ifl, out=irqINTR);
+    Or(a=nmiL, b=irqINTR, out=wakeAny);
+    Or(a=wakeAny, b=tfL, out=irqAny);
+    Or(a=inhL, b=inhibitNow, out=inhEff);
+    Not(in=inhEff, out=nInh);
+    Not(in=hltReq, out=nHlt);
+    And(a=rni, b=nHlt, out=rniRun);
+    And(a=rniRun, b=nInh, out=rniChk);
+    And(a=rniChk, b=irqAny, out=takeIrq);
+    And(a=sHALT, b=wakeAny, out=wake);
+    Or(a=takeIrq, b=wake, out=irqDispatch);
+    // endereço da rotina: NMI -> 2, INTR -> 1, TF -> 3
+    Not(in=irqINTR, out=nINTR);
+    And(a=nINTR, b=tfL, out=onlyTrap);
+    Or(a=nmiL, b=onlyTrap, out=ia1);
+    Not(in=nmiL, out=ia0);
+
+    // ---- despacho ----
+    Or(a=pdDispatch, b=sDS, out=instrDispatch);
+    Or(a=instrDispatch, b=irqDispatch, out=dispatch);
+    Mux16(a[0..9]=dispAddr, b[0..9]=trAddr, sel=dsEA, out[0..9]=ia);
+    Mux16(a[0..9]=ia, b[0]=ia0, b[1]=ia1, sel=irqDispatch, out[0..9]=dispatchAddr);
+
+    // ---- próximos estados ----
+    Not(in=takeIrq, out=nTake);
+    And(a=rniRun, b=nTake, out=toFC);
+    And(a=sFC, b=qEmpty, out=fcWait);
+    Or(a=toFC, b=fcWait, out=f1);
+    Or(a=f1, b=pdPrefix, out=f2);
+    Or(a=f2, b=reset, out=nFC);
+    And(a=fcPop, b=nreset, out=nPD);
+    And(a=sSC, b=qEmpty, out=scWait);
+    Or(a=pdModrm, b=scWait, out=s1);
+    And(a=s1, b=nreset, out=nSC);
+    And(a=scPop, b=nreset, out=nDS);
+    And(a=rni, b=hltReq, out=toHalt);
+    Not(in=wakeAny, out=nWake);
+    And(a=sHALT, b=nWake, out=haltStay);
+    Or(a=toHalt, b=haltStay, out=h1);
+    And(a=h1, b=nreset, out=nHALT);
+
+    // ---- prefixos ----
+    Not(in=rni, out=nrni);
+    And(a=pdPrefix, b=pfxSeg, out=setSeg, out=segIdxLoad);
+    And(a=segOvr, b=nrni, out=segKeep);
+    Or(a=setSeg, b=segKeep, out=segN1);
+    And(a=segN1, b=nreset, out=segN);
+    And(a=pdPrefix, b=pfxRep, out=setRep, out=repZLoad);
+    And(a=rep, b=nrni, out=repKeep);
+    Or(a=setRep, b=repKeep, out=repN1);
+    And(a=repN1, b=nreset, out=repN);
+    And(a=pdPrefix, b=pfxLock, out=setLock);
+    And(a=lock, b=nrni, out=lockKeep);
+    Or(a=setLock, b=lockKeep, out=lockN1);
+    And(a=lockN1, b=nreset, out=lockN);
+    Or(a=segOvr, b=rep, out=pfx1);
+    Or(a=pfx1, b=lock, out=pfxActive);
+    Not(in=pfxActive, out=noPfx);
+    And(a=fcPop, b=noPfx, out=firstByte);
+
+    // ---- travas de interrupção ----
+    And(a=irqDispatch, b=nmiL, out=nmiAck);
+    Not(in=nmiAck, out=nNmiAck);
+    And(a=nmiL, b=nNmiAck, out=nmiKeep);
+    Or(a=nmiEdge, b=nmiKeep, out=nmiN1);
+    And(a=nmiN1, b=nreset, out=nmiLN);
+    Mux(a=tfL, b=tf, sel=instrDispatch, out=tf1);
+    Not(in=irqDispatch, out=nIrqD);
+    And(a=tf1, b=nIrqD, out=tf2);
+    And(a=tf2, b=nreset, out=tfLN);
+    Or(a=inhL, b=inhibitNow, out=inh1);
+    And(a=inh1, b=nrni, out=inh2);
+    And(a=inh2, b=nreset, out=inhLN);
+}

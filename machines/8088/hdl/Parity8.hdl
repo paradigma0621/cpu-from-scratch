@@ -1,0 +1,19 @@
+// Computador 8086 -- camada 1 (lógica)
+/**
+ * Paridade de um byte: even = 1 se in tem um número PAR de bits 1.
+ * (É a flag PF do 8086, que só olha os 8 bits baixos do resultado.)
+ */
+CHIP Parity8 {
+    IN in[8];
+    OUT even;
+
+    PARTS:
+    Xor(a=in[0], b=in[1], out=x01);
+    Xor(a=in[2], b=in[3], out=x23);
+    Xor(a=in[4], b=in[5], out=x45);
+    Xor(a=in[6], b=in[7], out=x67);
+    Xor(a=x01, b=x23, out=x0123);
+    Xor(a=x45, b=x67, out=x4567);
+    Xor(a=x0123, b=x4567, out=odd);
+    Not(in=odd, out=even);
+}

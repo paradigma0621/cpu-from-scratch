@@ -1,0 +1,19 @@
+// Computador 8086 -- camada 5 (computador)
+/**
+ * O disco (a "mídia" dentro da unidade): setores de 256 palavras de 16 bits.
+ *   out = palavra <word> do setor <sector>
+ *   load: grava <in> nessa palavra (na borda do clock)
+ *
+ * Como o RAM16K e o ROM32K, este chip é um primitivo: no Verilog ele é
+ * sim/prims/Disk.v, que lê e grava o arquivo da imagem (+disco=dos.img),
+ * porque HDL não abre arquivos. Este .hdl só existe para o simulador oficial
+ * do curso, onde o "disco" é um RAM16K: 64 setores (32 KB), o suficiente para
+ * os testes. O tools/gera_verilog.py ignora este arquivo.
+ */
+CHIP Disk {
+    IN sector[16], word[8], in[16], load;
+    OUT out[16];
+
+    PARTS:
+    RAM16K(in=in, load=load, address[0..7]=word, address[8..13]=sector[0..5], out=out);
+}
