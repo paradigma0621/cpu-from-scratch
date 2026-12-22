@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Roda a suíte SingleStepTests (8086) contra a CPU8086 em HDL.
 
-Uso: sst.py [-n N] [-v] [opcode ...]     (ex.: sst.py 00 01 F6.7; sem opcode: todos)
+Uso: sst.py [-n N] [-v] [-w N] [opcode ...]     (ex.: sst.py 00 01 F6.7; sem opcode: todos)
   -n N   testes por opcode (padrão 50)
   -v     mostra os detalhes das falhas
+  -w N   memória lenta: de 0 a N estados de espera sorteados por ciclo de barramento
 
 Compara registradores, flags (só as definidas: metadata.json) e memória.
 Opcodes não testados: os marcados 'prefix' e os que a suíte não inclui.
@@ -62,7 +63,7 @@ def mask_for(meta, op):
     return m.get("flags-mask", 0xFFFF), m.get("status", "normal")
 
 
-def run_op(op, ntests, meta):
+def run_op(op, ntests, meta, espera=0):
     tests = json.load(open(os.path.join(SST, op + ".json")))[:ntests]
     mask, status = mask_for(meta, op)
     d = os.path.join(B, "run", op)
@@ -85,7 +86,7 @@ def run_op(op, ntests, meta):
         L.append(" ".join("%x" % a for a in fram))
         exp[k] = (t, fregs, fram)
     open(os.path.join(d, "vec.txt"), "w").write("\n".join(L) + "\n")
-    r = subprocess.run([VVP, "-n", os.path.join(B, "sim.vvp")], cwd=d, capture_output=True,
+    r = subprocess.run([VVP, "-n", os.path.join(B, "sim.vvp"), "+espera=%d" % espera], cwd=d, capture_output=True,
                        text=True, env=ENV)
     out = r.stdout.split("\n")
     fails, cur, writes, mem = [], None, [], {}
@@ -136,7 +137,11 @@ def run_op(op, ntests, meta):
 
 def main():
     args = sys.argv[1:]
-    n, verbose = 50, False
+    n, verbose, espera = 50, False, 0
+    if "-w" in args:
+        i = args.index("-w")
+        espera = int(args[i + 1])
+        del args[i:i + 2]
     if "-n" in args:
         i = args.index("-n")
         n = int(args[i + 1])
@@ -150,7 +155,7 @@ def main():
     tot_ok = tot = 0
     bad = []
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
-        for op, status, ok, cnt, fails, err in ex.map(lambda o: run_op(o, n, meta), ops):
+        for op, status, ok, cnt, fails, err in ex.map(lambda o: run_op(o, n, meta, espera), ops):
             tot_ok += ok
             tot += cnt
             mark = "ok   " if ok == cnt else "FALHA"

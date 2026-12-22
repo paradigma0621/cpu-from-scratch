@@ -1,0 +1,73 @@
+// Computador 8086 no Tang Nano 9K
+/**
+ * O Computer8086 com a memória do lado de fora, porque na placa ela é um chip à
+ * parte (a PSRAM), mais lento que a CPU. Os outros chips são os mesmos.
+ * Diferenças em relação ao Computer8086:
+ *   addr/addrHi/memBhe endereço do ciclo, já travado (vale de T2 a T4)
+ *   dataOut           o que a CPU grava
+ *   memRd/memWr       a CPU lê (T2-T3) ou grava (T3) a memória
+ *   memIn             a palavra lida
+ *   ready             0 = a memória ou o disco ainda não respondeu: a CPU espera
+ *   diskRd            a CPU lê a porta de dado do disco (precisa do ready)
+ *   timerHold         0 num clock a cada 1/1193182 s: o ritmo do temporizador
+ *   txBusy            a linha serial ainda está enviando o byte anterior
+ *   scan/teclaIrq     código da tecla e o seu pedido de interrupção (IRQ1)
+ *   teclaLida         a CPU está lendo o código
+ *   foraDaTela        o vídeo está entre um quadro e outro
+ *   cursor, inicio, forma, pisca   registradores do vídeo (ver PortasPC)
+ * O Disk do IDE também fica fora: em prims/Disk.v ele vira portas implícitas.
+ */
+CHIP Computer8086Tang {
+    IN memIn[16], ready, timerHold, rxData[8], rxStrobe, txBusy, scan[8], teclaIrq,
+       foraDaTela, reset;
+    OUT addr[16], addrHi[4], memBhe, dataOut[16], memRd, memWr, diskRd, txData[8], txStrobe,
+        teclaLida, cursor[16], inicio[16], forma[16], pisca;
+
+    PARTS:
+    CPU8086(dataIn=cpuIn, ready=ready, intr=intr, nmi=false, reset=reset,
+            ad=ad, ad[0..7]=adLo, ahi=ahi, ale=ale, rd=rd, wr=wr, mio=mio, bhe=bhe, inta=inta);
+    AddressLatch(ad=ad, ahi=ahi, bhe=bhe, ale=ale,
+                 addr=addrL, addr=addr, addr[0]=a0, addr[1]=a1, addr[2]=a2,
+                 addr[0..1]=a01, addr[0..2]=a012, addrHi=addrHi, bheL=memBhe, bheL=bheL);
+
+    // ---- memória: fora do chip ----
+    And(a=wr, b=mio, out=memWr);
+    And(a=rd, b=mio, out=memRd);
+    Or16(a=ad, b=false, out=dataOut);
+
+    // ---- E/S ----
+    Not(in=mio, out=io);
+    And(a=wr, b=io, out=ioWr);
+    And(a=rd, b=io, out=ioRd);
+    IODecoder(port=addrL, pic=pPic, pit=pPit, uart=pUart, ide=pIde);
+    And(a=pPic, b=io, out=selPic);
+    And(a=pPit, b=io, out=selPit);
+    And(a=pUart, b=io, out=selUart);
+    And(a=pIde, b=io, out=selIde);
+    PIC8259(irq[0]=timerIrq, irq[1]=teclaIrq, irq[4]=uartIrq, sel=selPic, a0=a0, wr=ioWr, data=adLo,
+            inta=inta, reset=reset, intr=intr, vector=vector, dataOut=picOut);
+    PIT8253(sel=selPit, a=a01, wr=ioWr, data=adLo, hold=timerHold, reset=reset,
+            out0=timerIrq);
+    UART8250(sel=selUart, a=a012, wr=ioWr, rd=ioRd, data=adLo, rxData=rxData,
+             rxStrobe=rxStrobe, txBusy=txBusy, reset=reset, dataOut=uartOut, txData=txData,
+             txStrobe=txStrobe, irq=uartIrq);
+    IDE(sel=selIde, a=a012, wr=ioWr, rd=ioRd, data=ad, reset=reset, dataOut=ideOut);
+    PortasPC(port=addrL, wr=ioWr, rd=ioRd, bhe=bheL, data=ad, scan=scan,
+             foraDaTela=foraDaTela, dataOut=pcOut, lido=teclaLida,
+             cursor=cursor, inicio=inicio, forma=forma, pisca=pisca);
+    // a CPU está lendo a porta de dado do disco (1F0h)
+    Or(a=a0, b=a1, out=a10);
+    Or(a=a10, b=a2, out=a210);
+    Not(in=a210, out=port0);
+    And(a=selIde, b=port0, out=selData);
+    And(a=selData, b=rd, out=diskRd);
+    Or16(a[0..7]=picOut, b[0..7]=uartOut, out[0..7]=ioByte1);
+    Or16(a[0..7]=ioByte1, b[0..7]=pcOut, out[0..7]=ioByte);
+    // os periféricos de 8 bits repetem o byte nas duas metades; o IDE já
+    // entrega 16 bits (a porta de dado é de palavra: IN AX,DX)
+    Or16(a[0..7]=ioByte, a[8..15]=ioByte, b=ideOut, out=ioWord);
+
+    // ---- dado para a CPU: vetor (INTA), memória ou E/S ----
+    Mux16(a=ioWord, b=memIn, sel=mio, out=busData);
+    Mux16(a=busData, b[0..7]=vector, sel=inta, out=cpuIn);
+}

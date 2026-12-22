@@ -28,7 +28,9 @@ interrupções, porta serial e disco IDE.
 - [x] Assembler 8086 que roda dentro do DOS (`sw/dos/asm`), igual ao NASM byte a byte
 - [x] Depurador no DOS (`sw/dbg`): passo a passo, breakpoints, linhas do fonte e rótulos do `.MAP`
 - [x] Circuito no Logisim Evolution, com o disco IDE
-- [ ] FPGA (Tang Nano 9K): memória na PSRAM e ROM de microcódigo na BSRAM
+- [x] FPGA (Tang Nano 9K): roda o MS-DOS 6.22 na placa, com tela no HDMI (texto
+      80×25 em cores) o teclado do PC
+      pela USB e o disco na flash ([`tang9k/`](tang9k/README.md))
 
 ## Arquitetura
 
@@ -54,6 +56,7 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 | `tools/` | scripts Python (tabela abaixo) |
 | `testes/` | `gera_testes.py` (modelos de referência que geram os `.tst`/`.cmp`) e `sst/` (amostra da SingleStepTests) |
 | `sim/` | bancos de teste Verilog e primitivos (RAM16K, ROM32K, Nand, DFF) |
+| `tang9k/` | o computador no FPGA Tang Nano 9K (ver [`tang9k/README.md`](tang9k/README.md)) |
 | `logisim/` | `computador8086.circ`, o computador no Logisim Evolution |
 | `docs/` | `arquitetura.md`, `microcodigo.md`, `asm.md` (o assembler do DOS), diagrama de hierarquia (`.dot`/`.png`/`.svg`) |
 | `build/` | saídas geradas (Verilog, simulações, logs); fora do git |
@@ -94,10 +97,6 @@ Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md) e
 - O comportamento de cada instrução é o do 8086, mas não a contagem de clocks.
 - Não modelados: HOLD/HLDA, TEST/WAIT, LOCK, modo máximo.
 - PIC, PIT e UART são versões simplificadas dos chips do PC.
-- **FPGA**: o HDL traduz para Verilog pelo mesmo `hdl2v.py` do Hack, mas ainda
-  não foi levado à Tang Nano 9K. Falta pôr a memória na PSRAM (1 MB não cabe na
-  BSRAM) e trocar a ROM de microcódigo por BSRAM, como foi feito com o RAM16K
-  no Hack.
 
 ## Para executar
 

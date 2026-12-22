@@ -6,7 +6,9 @@
 //   3. grava a memória do teste;
 //   4. roda até o pino QS indicar o 1º byte da instrução SEGUINTE;
 //   5. imprime registradores, memória e as escritas feitas.
-// Memória: 1 MB, sem estados de espera; E/S: leituras devolvem FFFFh.
+// Memória: 1 MB; E/S: leituras devolvem FFFFh. Sem estados de espera, a não ser
+// com +espera=N: cada ciclo de barramento espera de 0 a N clocks (sorteados) pelo
+// ready, com lixo em dataIn até lá, e a escrita só vale no clock com ready=1.
 module tb;
     reg clk = 0, reset = 0;
     reg [15:0] dataIn;
@@ -14,10 +16,18 @@ module tb;
     wire [3:0] ahi;
     wire ale, rd, wr, mio, bhe, inta;
     wire [1:0] qs;
+    wire ready;
 
-    n2t_CPU8086 dut (.clk(clk), .ce(1'b1), .dataIn(dataIn), .ready(1'b1), .intr(1'b0),
+    n2t_CPU8086 dut (.clk(clk), .ce(1'b1), .dataIn(dataIn), .ready(ready), .intr(1'b0),
                      .nmi(1'b0), .reset(reset), .ad(ad), .ahi(ahi), .ale(ale), .rd(rd),
                      .wr(wr), .mio(mio), .bhe(bhe), .inta(inta), .qs(qs));
+
+    integer espera = 0, falta = 0, semente = 1;
+    assign ready = (falta == 0);
+    initial if (!$value$plusargs("espera=%d", espera)) espera = 0;
+    always @(posedge clk)
+        if (ale) falta <= (espera == 0) ? 0 : $unsigned($random(semente)) % (espera + 1);
+        else if ((rd || wr) && falta > 0) falta <= falta - 1;
 
     reg [7:0] mem [0:1048575];
     reg [19:0] addr;                  // trava de endereço (8282)
@@ -25,9 +35,9 @@ module tb;
     wire [19:0] ae = {addr[19:1], 1'b0};
     wire [19:0] ao = {addr[19:1], 1'b1};
     // lido na descida do clock: estável antes da subida que o amostra (fim de T3)
-    always @(negedge clk) dataIn <= mio ? {mem[ao], mem[ae]} : 16'hFFFF;
+    always @(negedge clk) dataIn <= !ready ? 16'hDEAD : mio ? {mem[ao], mem[ae]} : 16'hFFFF;
     reg logw = 0;
-    always @(posedge clk) if (wr && mio) begin
+    always @(posedge clk) if (wr && mio && ready) begin
         if (!addr[0]) begin mem[ae] <= ad[7:0]; if (logw) $display("W %05x", ae); end
         if (bhe)      begin mem[ao] <= ad[15:8]; if (logw) $display("W %05x", ao); end
     end

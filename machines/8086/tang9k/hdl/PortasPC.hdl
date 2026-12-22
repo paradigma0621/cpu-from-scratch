@@ -1,0 +1,98 @@
+// Computador 8086 no Tang Nano 9K
+/**
+ * As portas de vídeo e teclado que os programas de PC conhecem:
+ *   60h        teclado: o código da última tecla apertada ou solta
+ *   3D4h/3D5h  controlador de vídeo (6845 do CGA): índice / dado do registrador
+ *              10-11 formato do cursor, 12-13 começo da página, 14-15 cursor
+ *   3D8h       modo: só o bit 5 (o bit 7 da cor faz o caractere piscar)
+ *   3DAh       estado: bit 3 = fora da área visível; bit 0 troca a cada leitura.
+ *              No CGA de verdade o bit 0 marca a hora de escrever sem "neve"; aqui
+ *              não há neve, e a troca só libera os programas que esperam por ela.
+ * Entradas: port, wr e rd (escrita/leitura de E/S), bhe (a metade alta do
+ * barramento vale), data, scan (código da tecla), foraDaTela.
+ * Um OUT DX,AX em 3D4h grava o índice (AL) e o dado (AH) de uma vez.
+ * Saídas: dataOut (0 nas outras portas) e lido (a CPU está lendo a porta 60h).
+ */
+CHIP PortasPC {
+    IN port[16], wr, rd, bhe, data[16], scan[8], foraDaTela;
+    OUT dataOut[8], lido, cursor[16], inicio[16], forma[16], pisca;
+
+    PARTS:
+    // ---- quais portas ----
+    Or8Way(in[0..5]=port[10..15], in[6..7]=false, out=alto);
+    Not(in=alto, out=baixo);
+    // 60h: 00 0110 0000
+    Or8Way(in[0..4]=port[0..4], in[5..7]=port[7..9], out=n60);
+    Not(in=n60, out=z60);
+    And(a=port[5], b=port[6], out=p65);
+    And(a=z60, b=p65, out=m60);
+    And(a=m60, b=baixo, out=sel60);
+    // 3D0h-3DFh: 11 1101 xxxx
+    And(a=port[9], b=port[8], out=p98);
+    And(a=port[7], b=port[6], out=p76);
+    And(a=p98, b=p76, out=p9876);
+    Not(in=port[5], out=np5);
+    And(a=np5, b=port[4], out=p54);
+    And(a=p9876, b=p54, out=mCga);
+    And(a=mCga, b=baixo, out=cga);
+    // 3D4h/3D5h: 010x   3D8h: 1000   3DAh: 1010
+    Not(in=port[3], out=np3);
+    Not(in=port[2], out=np2);
+    Not(in=port[1], out=np1);
+    Not(in=port[0], out=np0);
+    And(a=np3, b=port[2], out=x01);
+    And(a=x01, b=np1, out=x010);
+    And(a=cga, b=x010, out=selCrt);
+    And(a=port[3], b=np2, out=x10);
+    And(a=x10, b=np0, out=x100);
+    And(a=x100, b=np1, out=x1000);
+    And(a=x100, b=port[1], out=x1010);
+    And(a=cga, b=x1000, out=sel3d8);
+    And(a=cga, b=x1010, out=sel3da);
+
+    // ---- controlador de vídeo ----
+    And(a=selCrt, b=wr, out=wrCrt);
+    And(a=wrCrt, b=np0, out=wrIndice);
+    And(a=wrCrt, b=bhe, out=wrDado);
+    Register8(in=data[0..7], load=wrIndice, out[0..3]=guardado, out[0]=g0, out[1]=g1,
+              out[2]=g2, out[3]=g3);
+    // num OUT de 16 bits, o índice que vale é o que está chegando
+    Mux16(a[0..3]=guardado, b[0..3]=data[0..3], sel=wrIndice, out[0..2]=qual, out[3]=q3);
+    // registradores 8 a 15: índice 1xxx
+    And(a=wrDado, b=q3, out=wrReg);
+    DMux8Way(in=wrReg, sel=qual, a=r8, b=r9, c=r10, d=r11, e=r12, f=r13, g=r14, h=r15);
+    Register8(in=data[8..15], load=r10, out=formaIni);
+    Register8(in=data[8..15], load=r11, out=formaFim);
+    Register8(in=data[8..15], load=r12, out=iniHi);
+    Register8(in=data[8..15], load=r13, out=iniLo);
+    Register8(in=data[8..15], load=r14, out=curHi);
+    Register8(in=data[8..15], load=r15, out=curLo);
+    Or16(a[0..7]=formaFim, a[8..15]=formaIni, b=false, out=forma);
+    Or16(a[0..7]=iniLo, a[8..15]=iniHi, b=false, out=inicio);
+    Or16(a[0..7]=curLo, a[8..15]=curHi, b=false, out=cursor);
+
+    And(a=sel3d8, b=wr, out=wrModo);
+    Bit(in=data[5], load=wrModo, out=pisca);
+
+    // ---- estado: o bit 0 troca no começo de cada leitura ----
+    And(a=sel3da, b=rd, out=leEstado);
+    DFF(in=leEstado, out=lendo);
+    Not(in=lendo, out=naoLendo);
+    And(a=leEstado, b=naoLendo, out=comeca);
+    Xor(a=troca, b=comeca, out=proxTroca);
+    DFF(in=proxTroca, out=troca);
+
+    // ---- leituras ----
+    Mux16(a=false, b[0..7]=scan, sel=sel60, out[0..7]=d60);
+    Mux16(a=false, b[0]=troca, b[3]=foraDaTela, sel=sel3da, out[0..7]=d3da);
+    // 3D5h devolve só a posição do cursor (registradores 14 e 15)
+    Mux16(a[0..7]=curHi, b[0..7]=curLo, sel=g0, out[0..7]=curByte);
+    And(a=g3, b=g2, out=g32);
+    And(a=g32, b=g1, out=g321);
+    And(a=selCrt, b=port[0], out=selDado);
+    And(a=selDado, b=g321, out=leCursor);
+    Mux16(a=false, b[0..7]=curByte, sel=leCursor, out[0..7]=dCrt);
+    Or16(a[0..7]=d60, b[0..7]=d3da, out[0..7]=d1);
+    Or16(a[0..7]=d1, b[0..7]=dCrt, out[0..7]=dataOut);
+    And(a=sel60, b=rd, out=lido);
+}

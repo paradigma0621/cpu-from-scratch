@@ -6,14 +6,16 @@
  *   a=0  leitura: RBR, o byte recebido (zera DR)   escrita: THR, envia o byte
  *   a=1  IER: bit 0 = interrupção ao receber
  *   a=5  LSR: bit 0 DR (há byte recebido), bit 5 THRE e bit 6 TEMT
- *        (o transmissor está sempre livre)
+ *        (1 = transmissor livre: o contrário de txBusy)
  * Pinos externos:
  *   rxData/rxStrobe  um byte chega (rxStrobe por um clock)
  *   txData/txStrobe  um byte sai (txStrobe por um clock)
+ *   txBusy           1 = quem recebe ainda não pode receber outro byte (na placa,
+ *                    a linha serial de verdade); desligado (0), sempre livre
  *   irq = DR e IER[0]  (ligado à IRQ4, como a COM1)
  */
 CHIP UART8250 {
-    IN sel, a[3], wr, rd, data[8], rxData[8], rxStrobe, reset;
+    IN sel, a[3], wr, rd, data[8], rxData[8], rxStrobe, txBusy, reset;
     OUT dataOut[8], txData[8], txStrobe, irq;
 
     PARTS:
@@ -43,7 +45,8 @@ CHIP UART8250 {
     And(a=drOut, b=ier0, out=irq);
 
     // leitura
+    Not(in=txBusy, out=thre);
     Mux16(a=false, b[0..7]=rbr, sel=s0, out[0..7]=d1);
     Mux16(a[0..7]=d1, b[0]=ier0, sel=s1, out[0..7]=d2);
-    Mux16(a[0..7]=d2, b[0]=drOut, b[5]=true, b[6]=true, sel=s5, out[0..7]=dataOut);
+    Mux16(a[0..7]=d2, b[0]=drOut, b[5]=thre, b[6]=thre, sel=s5, out[0..7]=dataOut);
 }

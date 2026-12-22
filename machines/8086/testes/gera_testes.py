@@ -661,15 +661,15 @@ def t_computer():
         s5 = i["sel"] and i["a"] == 5
         d = u["rbr"] if s0 else 0
         d = int(u["ier"]) if s1 else d
-        d = (u["dr"] | 0x60) if s5 else d
+        d = (u["dr"] | (0 if i["txBusy"] else 0x60)) if s5 else d
         return {"dataOut": d, "txData": u["tx"], "txStrobe": u["txs"], "irq": int(u["dr"] and u["ier"])}
-    steps = [({"sel": 0, "a": 0, "wr": 0, "rd": 0, "data": 0, "rxData": 0, "rxStrobe": 0, "reset": 1}, "clock")]
-    for _ in range(60):
+    steps = [({"sel": 0, "a": 0, "wr": 0, "rd": 0, "data": 0, "rxData": 0, "rxStrobe": 0, "txBusy": 0, "reset": 1}, "clock")]
+    for k in range(60):
         steps.append(({"sel": R.randint(0, 1), "a": R.choice([0, 0, 1, 5, 3]), "wr": int(R.random() < 0.3),
                        "rd": int(R.random() < 0.3), "data": R.getrandbits(8), "rxData": R.getrandbits(8),
-                       "rxStrobe": int(R.random() < 0.2), "reset": 0}, R.choice(["clock", "clock", "eval"])))
+                       "rxStrobe": int(R.random() < 0.2), "txBusy": int(k % 3 == 0), "reset": 0}, R.choice(["clock", "clock", "eval"])))
     clocked_test("UART8250", [("sel", 1), ("a", 3), ("wr", 1), ("rd", 1), ("data", 8), ("rxData", 8),
-                              ("rxStrobe", 1), ("reset", 1)],
+                              ("rxStrobe", 1), ("txBusy", 1), ("reset", 1)],
                  [("dataOut", 8), ("txData", 8), ("txStrobe", 1), ("irq", 1)], steps, m_uart)
 
     # PIT8253
@@ -682,7 +682,7 @@ def t_computer():
             wrLo = wr40 and not t["hi"]
             wrHi = wr40 and t["hi"]
             enabled = t["rel"] != 0
-            fire = t["cnt"] <= 1 and enabled
+            fire = t["cnt"] <= 1 and enabled and not i["hold"]
             newrel = 0 if rst else (((i["data"] << 8) | t["lo"]) if wrHi else t["rel"])
             if rst:
                 cnt = 0
@@ -690,6 +690,8 @@ def t_computer():
                 cnt = newrel
             elif fire:
                 cnt = t["rel"]
+            elif i["hold"]:
+                cnt = t["cnt"]
             else:
                 cnt = (t["cnt"] - 1) & 0xFFFF
             t["out"] = int(fire and not rst)
@@ -706,7 +708,15 @@ def t_computer():
               ({"sel": 1, "a": 0, "wr": 1, "data": 3, "reset": 0}, "clock"),
               ({"sel": 1, "a": 0, "wr": 1, "data": 0, "reset": 0}, "clock")]
     steps += [({"sel": 0, "a": 0, "wr": 0, "data": 0, "reset": 0}, "clock")] * 10
-    clocked_test("PIT8253", [("sel", 1), ("a", 2), ("wr", 1), ("data", 8), ("reset", 1)],
+    # hold: conta 1 clock em cada 3; escrever a recarga funciona mesmo parado
+    steps += [({"sel": 0, "a": 0, "wr": 0, "data": 0, "hold": int(k % 3 != 0), "reset": 0}, "clock")
+              for k in range(24)]
+    steps += [({"sel": 1, "a": 0, "wr": 1, "data": 2, "hold": 1, "reset": 0}, "clock"),
+              ({"sel": 1, "a": 0, "wr": 1, "data": 0, "hold": 1, "reset": 0}, "clock")]
+    steps += [({"sel": 0, "a": 0, "wr": 0, "data": 0, "hold": int(k % 4 != 0), "reset": 0}, "clock")
+              for k in range(20)]
+    steps = [(dict({"hold": 0}, **i), k) for i, k in steps]
+    clocked_test("PIT8253", [("sel", 1), ("a", 2), ("wr", 1), ("data", 8), ("hold", 1), ("reset", 1)],
                  [("out0", 1)], steps, m_pit)
 
     # PIC8259

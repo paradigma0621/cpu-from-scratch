@@ -7,9 +7,11 @@
  * pulso em out0 (ligado à IRQ0). N = 0 desliga o temporizador.
  *   sel  porta 40h-43h acessada   a[2]  bits 1..0 do endereço
  *   wr   escrita (pulso)          data  byte escrito
+ *   hold 1 = não conta neste clock. Serve para contar num ritmo próprio, como o
+ *        pino CLK do 8253 (na placa, 1,193 MHz); desligado (0), conta sempre
  */
 CHIP PIT8253 {
-    IN sel, a[2], wr, data[8], reset;
+    IN sel, a[2], wr, data[8], hold, reset;
     OUT out0;
 
     PARTS:
@@ -36,12 +38,16 @@ CHIP PIT8253 {
     // contador
     Or16Way(in[1..15]=cnt1to15, in[0]=false, out=hiBits);
     Not(in=hiBits, out=le1);                      // contador <= 1
-    And(a=le1, b=enabled, out=fire);
+    Not(in=hold, out=tick);
+    And(a=le1, b=enabled, out=ended);
+    And(a=ended, b=tick, out=fire);
     Or(a=fire, b=wrHi, out=doReload);
     Add16(a=cnt, b=true, out=cntM1);
     Mux16(a=cntM1, b=newReload, sel=doReload, out=c1);
     Mux16(a=c1, b=false, sel=reset, out=cntN);
-    Register(in=cntN, load=true, out=cnt, out[1..15]=cnt1to15);
+    Or(a=tick, b=wrHi, out=cntL1);
+    Or(a=cntL1, b=reset, out=cntL);
+    Register(in=cntN, load=cntL, out=cnt, out[1..15]=cnt1to15);
     And(a=fire, b=nreset, out=fireN);
     DFF(in=fireN, out=out0);
 }
