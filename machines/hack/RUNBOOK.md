@@ -50,7 +50,16 @@ O teclado chega por um terminal serial no USB da placa, a 115200 8N1. Os
 LEDs mostram os 6 primeiros pixels da tela. A pinagem completa está em
 [`fpga/README.md`](fpga/README.md).
 
-## 5. Problemas conhecidos
+## 5. Tang Nano 9K com HDMI e teclado do PC
+
+```sh
+cd hdmi_teclado
+make test                        # simula da UART ao HDMI
+make prog                        # gera o bitstream e grava na SRAM
+make teclado                     # envia as teclas deste terminal para a placa
+```
+
+## 6. Problemas conhecidos
 
 | Sintoma | Causa | Solução |
 |---|---|---|

@@ -133,5 +133,5 @@ e reconecte a placa.
 
 ## Falta para o FPGA
 
-- Controlador de vídeo HDMI (640×480, com a tela 512×256 centralizada) lendo `vaddr`/`vdata`.
+- Vídeo HDMI: feito no projeto [`../hdmi_teclado`](../hdmi_teclado/README.md), que usa este computador.
 - (Opcional) carregar o `.hack` pela UART, sem gerar outro bitstream.

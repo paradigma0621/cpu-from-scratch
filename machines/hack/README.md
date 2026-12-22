@@ -11,7 +11,7 @@ Verilog, também no FPGA Tang Nano 9K.
 - [x] Projeto 5: CPU e Computer
 - [x] HDL do curso traduzido para Verilog e simulado (iverilog / Verilator + SDL)
 - [x] Bitstream para o Tang Nano 9K (teclado pela UART, LEDs)
-- [ ] Vídeo (HDMI)
+- [x] Vídeo HDMI e teclado do PC no Tang Nano 9K, testados na placa
 - [ ] Projetos 6–12: assembler, VM, compilador, SO
 
 ## Como está construída
@@ -22,6 +22,7 @@ Verilog, também no FPGA Tang Nano 9K.
 | `tools/` | ferramentas oficiais do nand2tetris (HardwareSimulator, CPUEmulator…) |
 | `testa_projetos.sh` | roda todos os `.tst` dos projetos 1–5 |
 | `fpga/` | tradução para Verilog, simulação e placa Tang Nano 9K (ver [`fpga/README.md`](fpga/README.md)) |
+| `hdmi_teclado/` | Tang Nano 9K com HDMI: cada tecla do PC muda a imagem (ver [`hdmi_teclado/README.md`](hdmi_teclado/README.md)) |
 | `logisim/` | o Hack desenhado no Logisim Evolution |
 | `programs/` | meus programas em assembly Hack |
 | `notes/` | notas de estudo |
