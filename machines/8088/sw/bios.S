@@ -1,5 +1,5 @@
 # =============================================================================
-#  BIOS do Computador 8086: o mínimo de um PC IBM para dar boot no DOS.
+#  BIOS do Computador 8088: o mínimo de um PC IBM para dar boot no DOS.
 #
 #  O DOS (setor de boot, IBMBIO.COM/IO.SYS) não fala com o hardware: ele chama
 #  os serviços da BIOS por interrupções de software. Esta ROM implementa esses
@@ -1521,7 +1521,7 @@ puts:
         pop  ax
         ret
 
-msg_ola:     .asciz "BIOS do Computador 8086 (nand2tetris): 640 KB, disco IDE como A:\r\n"
+msg_ola:     .asciz "BIOS do Computador 8088 (nand2tetris): 640 KB, disco IDE como A:\r\n"
 msg_boot:    .asciz "Iniciando pelo disco...\r\n"
 msg_erro:    .asciz "Erro ao ler o setor de boot\r\n"
 msg_semboot: .asciz "O disco nao tem setor de boot (falta 55 AA no fim do setor 0)\r\n"

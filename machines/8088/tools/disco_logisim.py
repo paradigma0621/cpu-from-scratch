@@ -3,7 +3,7 @@
 
 Uso: disco_logisim.py disco.img [saida.hex]      (padrão: disco.logisim.hex)
 
-No logisim/computador8086.circ, o Disk é uma RAM de 1M palavras de 16 bits
+No logisim/computador8088.circ, o Disk é uma RAM de 1M palavras de 16 bits
 (2 MB), endereçada por {setor, palavra}: a palavra i do arquivo é
 {byte 2i+1, byte 2i}, como no sim/prims/Disk.v. A RAM começa vazia; para pôr
 a imagem nela, abra o circuito Disk (ou entre nele pelo IDE), clique com o

@@ -1,19 +1,18 @@
-// Computador 8086 -- camada 5 (computador)
+// Computador 8088 -- camada 5 (computador)
 /**
- * Memória de 1 MB do computador, organizada em palavras de 16 bits (o 8086
- * tem barramento de dados de 16 bits):
+ * Memória de 1 MB do computador. Vista de fora, 1 M x 8 bits: um byte por acesso,
+ * como o barramento de dados do 8088.
  *   00000-EFFFF  RAM  (30 x RAM16K = 960 KB)
  *   F0000-FFFFF  ROM  (ROM32K = 64 KB: BIOS/monitor; o reset começa em FFFF0)
  * Endereço de 20 bits = addrHi (A19..A16) + addr (A15..A0).
- * A palavra lida contém o byte do endereço par em out[0..7] e o do ímpar em
- * out[8..15]. Na escrita, só os bytes habilitados mudam:
- *   byte baixo (par) se A0 = 0;  byte alto (ímpar) se bhe = 1.
+ * Por dentro, o RAM16K e o ROM32K do curso têm palavras de 16 bits, e cada uma guarda
+ * dois bytes: o do endereço par embaixo, o do ímpar em cima. A0 escolhe qual sai.
  * Como o RAM16K grava a palavra inteira, a escrita de um byte combina o
  * byte novo com o outro byte já guardado (leitura-modificação-escrita).
  */
-CHIP Memory8086 {
-    IN addr[16], addrHi[4], bhe, in[16], write;
-    OUT out[16];
+CHIP Memory8088 {
+    IN addr[16], addrHi[4], in[8], write;
+    OUT out[8];
 
     PARTS:
     // banco de 32 KB = A19..A15; dentro do banco, a palavra = A14..A1
@@ -57,10 +56,11 @@ CHIP Memory8086 {
     RAM16K(in=wv, load=ld29, address=wordAddr, out=m29);
     Mux32Way16(in0=m0, in1=m1, in2=m2, in3=m3, in4=m4, in5=m5, in6=m6, in7=m7, in8=m8, in9=m9, in10=m10, in11=m11, in12=m12, in13=m13, in14=m14, in15=m15, in16=m16, in17=m17, in18=m18, in19=m19, in20=m20, in21=m21, in22=m22, in23=m23, in24=m24, in25=m25, in26=m26, in27=m27, in28=m28, in29=m29, sel=bank, out=ramOut, out[0..7]=oldLo, out[8..15]=oldHi);
     ROM32K(address=addr[1..15], out=romOut);
-    Mux16(a=ramOut, b=romOut, sel=isROM, out=out);
+    Mux16(a=ramOut, b=romOut, sel=isROM, out[0..7]=rdLo, out[8..15]=rdHi);
+    Mux16(a[0..7]=rdLo, b[0..7]=rdHi, sel=addr[0], out[0..7]=out);
 
-    // combina o(s) byte(s) novo(s) com a palavra atual
-    Mux16(a[0..7]=in[0..7], b[0..7]=oldLo, sel=addr[0], out[0..7]=newLo);
-    Mux16(a[0..7]=oldHi, b[0..7]=in[8..15], sel=bhe, out[0..7]=newHi);
+    // combina o byte novo com a palavra atual
+    Mux16(a[0..7]=in, b[0..7]=oldLo, sel=addr[0], out[0..7]=newLo);
+    Mux16(a[0..7]=oldHi, b[0..7]=in, sel=addr[0], out[0..7]=newHi);
     Or16(a[0..7]=newLo, a[8..15]=newHi, b=false, out=wv);
 }

@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// Banco de testes do Computer8086 inteiro.
+// Banco de testes do Computer8088 inteiro.
 //   +rom=<arquivo.bin>    imagem de 64 KB da ROM (F0000-FFFFF), de tools/monta.py
 //   +cycles=N             quantos clocks simular (0 = sem limite)
 //   +rx=<arquivo>         bytes "digitados" na serial, um a cada +rxgap clocks,
@@ -14,7 +14,7 @@ module tb;
     wire [7:0] txData;
     wire txStrobe;
 
-    n2t_Computer8086 dut (.clk(clk), .ce(1'b1), .reset(reset), .rxData(rxData),
+    n2t_Computer8088 dut (.clk(clk), .ce(1'b1), .reset(reset), .rxData(rxData),
                           .rxStrobe(rxStrobe), .txData(txData), .txStrobe(txStrobe));
 
 `ifdef VERILATOR

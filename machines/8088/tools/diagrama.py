@@ -25,13 +25,13 @@ def main():
         chips[os.path.basename(f)[:-4]] = (camada, parts)
     mostrar = {c for c, (cam, _) in chips.items() if cam != "1"}
     L = ['digraph h {', '  graph [rankdir=LR, fontname="DejaVu Sans", bgcolor=white, nodesep=0.15, ranksep=0.6,',
-         '         label=<<b>Computador 8086 em HDL: hierarquia dos chips</b><br/>'
+         '         label=<<b>Computador 8088 em HDL: hierarquia dos chips</b><br/>'
          '<font point-size="11">gerado de hdl/*.hdl por tools/diagrama.py; '
          'cores = camadas (2 aritmética, 3 memória, 4 CPU, 5 computador); '
          'portas básicas do nand2tetris omitidas</font>>, labelloc=t, fontsize=20];',
          '  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11];',
          '  edge [color="#666666", arrowsize=0.6];']
-    alcancados, fila = set(), ["Computer8086"]
+    alcancados, fila = set(), ["Computer8088"]
     while fila:
         c = fila.pop()
         if c in alcancados or c not in chips:

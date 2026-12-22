@@ -1,15 +1,15 @@
-// Computador 8086 -- camada 4 (CPU)
+// Computador 8088 -- camada 4 (CPU)
 /**
- * O processador 8086: BIU (barramento, segmentos, fila) + EU (execução).
+ * O processador 8088: BIU (barramento, segmentos, fila) + EU (execução).
  *
  * Pinos (modo mínimo, com os barramentos separados porque o HDL não tem
  * pinos bidirecionais):
- *   ad[16]   T1: endereço A15..A0 (guarde com ALE); depois: dado a gravar
+ *   ad[8]    T1: endereço A7..A0 (guarde com ALE); depois: dado a gravar
+ *   a[8]     endereço A15..A8, firme do T1 ao T4
  *   ahi[4]   T1: endereço A19..A16; depois: status S3..S6
  *   ale      Address Latch Enable (em T1)
  *   rd, wr   leitura (T2-T3) e escrita (T3) -- wr dura só T3 neste modelo
- *   mio      1 = memória, 0 = E/S
- *   bhe      Byte High Enable: o byte alto (D15..D8) participa
+ *   iom      1 = E/S, 0 = memória (o contrário do pino M/IO do 8086)
  *   inta     reconhecimento de interrupção (dois ciclos; o vetor vem em D7..D0)
  *   qs[2]    estado da fila: 01 1º byte de instrução, 11 byte seguinte,
  *            10 fila esvaziada (desvio), 00 nada
@@ -17,10 +17,12 @@
  *   ready    0 = memória lenta: insere estados de espera
  *   intr nmi reset
  * Após reset, executa a partir de FFFF:0000.
+ * Diferenças para o 8086: 8 linhas de dados em vez de 16 (e por isso não há BHE),
+ * fila de 4 bytes em vez de 6. As instruções são as mesmas.
  */
-CHIP CPU8086 {
-    IN dataIn[16], ready, intr, nmi, reset;
-    OUT ad[16], ahi[4], ale, rd, wr, mio, bhe, inta, qs[2];
+CHIP CPU8088 {
+    IN dataIn[8], ready, intr, nmi, reset;
+    OUT ad[8], a[8], ahi[4], ale, rd, wr, iom, inta, qs[2];
 
     PARTS:
     BIU(bus=bus, segLoad=segLoad, segSel=segSel, ipLoad=ipLoad, indLoad=indLoad,
@@ -30,7 +32,7 @@ CHIP CPU8086 {
         dataIn=dataIn, ready=ready, reset=reset,
         es=es, cs=cs, ss=ss, ds=ds, ip=ip, ind=ind, opr=opr,
         qByte=qByte, qEmpty=qEmpty, busDone=busDone,
-        ad=ad, ahi=ahi, ale=ale, rd=rd, wr=wr, mio=mio, bhe=bhe, inta=inta);
+        ad=ad, a=a, ahi=ahi, ale=ale, rd=rd, wr=wr, iom=iom, inta=inta);
 
     EU(es=es, cs=cs, ss=ss, ds=ds, ip=ip, ind=ind, opr=opr,
        qByte=qByte, qEmpty=qEmpty, busDone=busDone, intr=intr, nmi=nmi, reset=reset,

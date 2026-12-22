@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Monta um programa e roda o Computer8086 (HDL traduzido) no Verilator ou no iverilog.
+"""Monta um programa e roda o Computer8088 (HDL traduzido) no Verilator ou no iverilog.
 
 Uso: roda.py programa.S [--ciclos N] [--digita "texto"] [--intervalo N] [--inicio N] [--sim S]
                          [--disco arquivo.img] [--teclado]
@@ -90,7 +90,7 @@ def main():
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gera_verilog.py")], check=True,
                    stdout=subprocess.DEVNULL)
     os.makedirs(B, exist_ok=True)
-    deps = [l.strip() for l in open(os.path.join(ROOT, "build", "gen", "deps", "Computer8086.txt"))
+    deps = [l.strip() for l in open(os.path.join(ROOT, "build", "gen", "deps", "Computer8088.txt"))
             if l.strip()]
     if a.sim == "verilator":
         cmd = compila_verilator(deps + [TB, TECLADO])

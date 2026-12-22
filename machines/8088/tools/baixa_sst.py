@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Baixa uma amostra da suíte SingleStepTests/8086 (v1).
+"""Baixa uma amostra da suíte SingleStepTests/8088 (v2), capturada de um 8088 real.
 
 Para cada opcode, baixa só o início do .json.gz (HTTP Range) e extrai os
-primeiros testes completos. Resultado: testes/sst/<op>.json (lista de testes)
-e testes/sst/metadata.json.
+primeiros testes completos. Resultado: testes/sst/<op>.json.gz (lista de testes)
+e testes/sst/metadata.json. A pasta não vai para o git.
 
-Uso: baixa_sst.py [bytes_por_arquivo]   (padrão 120000 ≈ 400 testes)
+Uso: baixa_sst.py [bytes_por_arquivo]   (padrão 60000 ≈ 200 testes; ~20 MB ao todo)
 """
-import json, os, sys, urllib.request, zlib, concurrent.futures
+import gzip, json, os, sys, urllib.request, zlib, concurrent.futures
 
-BASE = "https://raw.githubusercontent.com/SingleStepTests/8086/main/v1/"
-API = "https://api.github.com/repos/SingleStepTests/8086/contents/v1"
+BASE = "https://raw.githubusercontent.com/SingleStepTests/8088/main/v2/"
+API = "https://api.github.com/repos/SingleStepTests/8088/contents/v2"
 DEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "testes", "sst")
-NBYTES = int(sys.argv[1]) if len(sys.argv) > 1 else 120000
+NBYTES = int(sys.argv[1]) if len(sys.argv) > 1 else 60000
 UA = {"User-Agent": "sst-fetch/1.0"}
 
 
@@ -45,15 +45,16 @@ def parse_prefix(text):
 
 def fetch(name):
     op = name[:-len(".json.gz")]
-    dst = os.path.join(DEST, op + ".json")
+    dst = os.path.join(DEST, op + ".json.gz")
     if os.path.exists(dst):
         return op, -1
     raw = get(BASE + name, NBYTES)
     d = zlib.decompressobj(16 + zlib.MAX_WBITS)
     text = d.decompress(raw).decode("utf-8", "replace")
     tests = parse_prefix(text)
-    with open(dst, "w") as fh:
+    with gzip.open(dst + ".novo", "wt") as fh:
         json.dump(tests, fh)
+    os.replace(dst + ".novo", dst)
     return op, len(tests)
 
 

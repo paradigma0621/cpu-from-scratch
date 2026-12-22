@@ -2,7 +2,7 @@
 """Gera em build/ o que a síntese e a simulação da placa precisam:
 
   gen/*.v           os .hdl (projetos do Hack, ../hdl e hdl/) traduzidos para Verilog
-  gen/fontes.txt    os arquivos .v do Computer8086Tang
+  gen/fontes.txt    os arquivos .v do Computer8088Tang
   bios.hex          a BIOS (../sw/bios.bin), dobrada em 8 KB para a BSRAM
 
 Só reescreve o que mudou, e só então atualiza build/gerado, para o make não
@@ -51,7 +51,7 @@ def hdl():
     except hdl2v.HdlError as e:
         sys.exit("hdl2v: ERRO: %s" % e)
     fontes = []
-    for f in open(os.path.join(novo, "deps", "Computer8086Tang.txt")).read().split():
+    for f in open(os.path.join(novo, "deps", "Computer8088Tang.txt")).read().split():
         nome = os.path.basename(f)
         if nome == "Disk.v":
             fontes.append(os.path.join(AQUI, "prims", nome))

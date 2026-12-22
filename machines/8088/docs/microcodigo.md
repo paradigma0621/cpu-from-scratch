@@ -1,7 +1,7 @@
 # Microcódigo
 
 O microcódigo fica em `microcodigo/8086.uasm` e é montado por `tools/uasm.py`.
-São **490 microinstruções** (o 8086 original tem 512 palavras de 21 bits). Este
+São **496 microinstruções** (o 8086 original tem 512 palavras de 21 bits). Este
 microcódigo foi escrito do zero, mas segue a mesma organização do 8086 real: um
 barramento interno com fonte → destino, ALU com tmpA/tmpB/tmpC, loader, Group
 Decode ROM, Translation ROM e sub-rotinas de um nível.
@@ -126,11 +126,13 @@ ROM), que deixou o endereço em IND e consumiu o deslocamento da fila. Então:
 `rdrm` lê a memória (ou não faz nada, se mod=11); a ALU faz a operação X; o
 resultado volta para R; `wrrm` grava na memória.
 
-## Pontos do 8086 real reproduzidos
+## Pontos do 8088 real reproduzidos
 
-Conferidos com a suíte SingleStepTests (estado capturado de um 80C86A):
+Conferidos com a suíte SingleStepTests (estado capturado de um 8088, o AMD D8088):
 
-- palavra em endereço ímpar = dois ciclos de byte; a fila tem 6 bytes;
+- toda palavra = dois ciclos de byte; a fila tem 4 bytes;
+- a interrupção lê o vetor antes de empilhar FLAGS, CS e IP;
+- deslocamento por CL com CL = 0 ainda grava o operando na memória;
 - `PUSH SP` empilha o valor já decrementado;
 - erro de divisão empilha o endereço da instrução **seguinte**; o IDIV recusa o
   quociente −2^(n−1);

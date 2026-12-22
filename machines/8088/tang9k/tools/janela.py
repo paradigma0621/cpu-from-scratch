@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Teclado do 8086 da placa, numa janela: envia cada tecla ao apertar e ao soltar.
+"""Teclado do 8088 da placa, numa janela: envia cada tecla ao apertar e ao soltar.
 
 Uso: janela.py [/dev/ttyUSBx]
 
@@ -38,7 +38,7 @@ class Janela:
     def __init__(self, fd):
         self.fd, self.fila, self.baixas, self.soltar = fd, queue.Queue(), {}, {}
         self.raiz = r = tk.Tk()
-        r.title("Teclado do 8086")
+        r.title("Teclado do 8088")
         r.geometry("560x170")
         tk.Label(r, text="Com esta janela em foco, o teclado vai para o DOS da placa.",
                  font=("Sans", 12)).pack(pady=10)

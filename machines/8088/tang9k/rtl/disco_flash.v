@@ -1,6 +1,6 @@
 // O disco permanente: 2 MB na flash SPI, com uma cópia de trabalho na PSRAM.
 //
-// Ao ligar, copia a flash para a PSRAM e levanta 'pronto'. Depois, o 8086 só usa
+// Ao ligar, copia a flash para a PSRAM e levanta 'pronto'. Depois, o 8088 só usa
 // a cópia; aqui se anota quais blocos de 4 KB (o que a flash apaga por vez) ele
 // mudou. Passados QUIETO clocks sem gravações, cada bloco anotado é comparado com
 // a flash e, se diferir, apagado, regravado e comparado de novo (até 3 vezes).
@@ -20,7 +20,7 @@ module disco_flash #(
     input  wire        reset,
     input  wire        livre,                   // a PSRAM já inicializou
     output reg         pronto = 1'b0,           // a cópia de trabalho está completa
-    input  wire        marca,                   // pulso: o 8086 gravou em 'marca_bloco'
+    input  wire        marca,                   // pulso: o 8088 gravou em 'marca_bloco'
     input  wire [8:0]  marca_bloco,
     output wire        pendente,                // há algo que ainda não está na flash
     output reg         falhou = 1'b0,           // um bloco não gravou em 3 tentativas

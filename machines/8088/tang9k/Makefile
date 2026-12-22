@@ -1,6 +1,6 @@
-# 8086 no Tang Nano 9K, dando boot no MS-DOS.
+# 8088 no Tang Nano 9K, dando boot no MS-DOS.
 #
-#   make              gera o bitstream do computador: build/pc/8086.fs (~2 min)
+#   make              gera o bitstream do computador: build/pc/8088.fs (~2 min)
 #   make prog         grava na SRAM do FPGA (some ao desligar)
 #   make flash        grava na flash interna do FPGA (permanente)
 #   make janela       teclado do DOS numa janela (a tela é o monitor HDMI)
@@ -38,7 +38,7 @@ MEM     := build/memoria
 .PHONY: all prog flash janela terminal sim sim-video sim-disco memoria memoria-testa disco copia-disco FORCE
 .DELETE_ON_ERROR:
 .SECONDARY:
-all: $(PC)/8086.fs
+all: $(PC)/8088.fs
 
 # Seus .hdl e a BIOS -> Verilog. O gera.py só atualiza build/gerado se algo mudou.
 build/gerado: FORCE
@@ -57,9 +57,9 @@ $(MEM)/synth.json: $(NUCLEO) $(PLACA) teste_memoria/top.v
 	@yosys -q -l $(MEM)/yosys.log -p "read_verilog $^; synth_gowin -top top -json $@" 2> $(MEM)/yosys.err \
 		|| (tail -5 $(MEM)/yosys.err; false)
 
-$(PC)/8086.fs: $(PC)/synth.json board/hdmi.cst
+$(PC)/8088.fs: $(PC)/synth.json board/hdmi.cst
 $(MEM)/teste.fs: $(MEM)/synth.json
-$(PC)/8086.fs $(MEM)/teste.fs: board/tang9k.cst board/clocks.sdc
+$(PC)/8088.fs $(MEM)/teste.fs: board/tang9k.cst board/clocks.sdc
 	@cat $(filter %.cst,$^) > $(@D)/pinos.cst
 	@echo "== place & route (nextpnr), semente $(SEED)"
 	@$(PNR) --json $(@D)/synth.json --write $(@D)/pnr.json > $(@D)/nextpnr.log 2>&1 \
@@ -69,10 +69,10 @@ $(PC)/8086.fs $(MEM)/teste.fs: board/tang9k.cst board/clocks.sdc
 	@gowin_pack -d $(FAMILY) --mspi_as_gpio -o $@ $(@D)/pnr.json 2> $(@D)/pack.log || (cat $(@D)/pack.log; false)
 	@echo "Bitstream: $@"
 
-prog: $(PC)/8086.fs
+prog: $(PC)/8088.fs
 	openFPGALoader -b tangnano9k $<
 
-flash: $(PC)/8086.fs
+flash: $(PC)/8088.fs
 	openFPGALoader -b tangnano9k -f $<
 
 janela:

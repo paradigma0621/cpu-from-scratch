@@ -1,9 +1,9 @@
-// Computador 8086 -- camada 5 (computador)
+// Computador 8088 -- camada 5 (computador)
 /**
  * Controladora de disco, um subconjunto do IDE/ATA (o disco "C:" do PC AT),
  * nas portas 1F0h-1F7h. Só endereçamento LBA e transferência por E/S (PIO).
- *   a=0  1F0h  dado (16 bits): cada leitura/escrita passa uma palavra do setor
- *   a=1  1F1h  erro (lê sempre 0)
+ *   a=0  1F0h  dado: um byte por acesso; cada dois passam uma palavra do setor
+ *   a=1  1F1h  o byte alto, se o baixo acabou de passar; senão, erro (lê sempre 0)
  *   a=2  1F2h  quantos setores (0 = 256)
  *   a=3  1F3h  LBA bits 0-7          a=4  1F4h  LBA bits 8-15
  *   a=5  1F5h  LBA bits 16-23 (guardado, mas o disco só usa LBA 0-65535)
@@ -11,18 +11,21 @@
  *   a=7  1F7h  escrita: comando  20h/21h = ler setores, 30h/31h = gravar setores
  *              leitura: status  bit 6 DRDY = 1, bit 4 DSC = 1, bit 3 DRQ;
  *              BSY (bit 7) e ERR (bit 0) são sempre 0: o disco nunca está ocupado
+ * O disco tem palavras de 16 bits, e o barramento do 8088, 8. Um IN AX,DX em 1F0h
+ * vira dois ciclos, em 1F0h e 1F1h: o flip-flop 'alto' lembra que o byte baixo já
+ * passou, e o acesso seguinte (em 1F1h ou de novo em 1F0h) é o do byte alto. Na
+ * escrita, o byte baixo fica guardado até o alto chegar. As placas XT-IDE resolvem
+ * o mesmo problema assim, com um registrador para a outra metade.
  * Um comando carrega o ponteiro (setor = LBA, palavra 0) e liga o DRQ. Ao fim
- * de cada acesso à porta de dado com DRQ ligado (borda de descida de rd/wr),
+ * do acesso ao byte alto com DRQ ligado (borda de descida de rd/wr),
  * o ponteiro avança uma palavra; depois da palavra 255, vai ao setor seguinte e
  * desconta um da contagem. Quando a contagem chega a 0, o DRQ desliga.
- * Os registradores de 8 bits aparecem nas duas metades de dataOut (como os
- * outros periféricos); a porta de dado usa os 16 bits.
  *   sel  esta controladora é a acessada    a[3]  bits 2..0 da porta
- *   wr/rd  escrita/leitura                  data  o que a CPU escreve (16 bits)
+ *   wr/rd  escrita/leitura                  data  o que a CPU escreve
  */
 CHIP IDE {
-    IN sel, a[3], wr, rd, data[16], reset;
-    OUT dataOut[16];
+    IN sel, a[3], wr, rd, data[8], reset;
+    OUT dataOut[8];
 
     PARTS:
     Not(in=reset, out=nreset);
@@ -34,11 +37,11 @@ CHIP IDE {
     And(a=s4, b=wr, out=w4);
     And(a=s5, b=wr, out=w5);
     And(a=s6, b=wr, out=w6);
-    Register8(in=data[0..7], load=w2, out=count);
-    Register8(in=data[0..7], load=w3, out=lba0);
-    Register8(in=data[0..7], load=w4, out=lba1);
-    Register8(in=data[0..7], load=w5, out=lba2);
-    Register8(in=data[0..7], load=w6, out=drive);
+    Register8(in=data, load=w2, out=count);
+    Register8(in=data, load=w3, out=lba0);
+    Register8(in=data, load=w4, out=lba1);
+    Register8(in=data, load=w5, out=lba2);
+    Register8(in=data, load=w6, out=drive);
 
     // ---- comando: 20h, 21h, 30h ou 31h (0011 000x / 0010 000x) ----
     And(a=s7, b=wr, out=w7);
@@ -50,11 +53,22 @@ CHIP IDE {
 
     // ---- fim de um acesso à porta de dado (borda de descida) ----
     Or(a=rd, b=wr, out=rdwr);
-    And(a=s0, b=rdwr, out=acc);
+    And(a=s1, b=alto, out=s1Alto);                // 1F1h logo depois de 1F0h
+    Or(a=s0, b=s1Alto, out=sDado);
+    And(a=sDado, b=rdwr, out=acc);
     DFF(in=acc, out=accPrev);
     Not(in=acc, out=nacc);
     And(a=accPrev, b=nacc, out=accEnd);
-    And(a=accEnd, b=drq, out=step);
+    And(a=accEnd, b=drq, out=fimByte);
+    And(a=fimByte, b=alto, out=step);             // passou a palavra inteira
+
+    // ---- qual metade da palavra é a próxima ----
+    Xor(a=alto, b=fimByte, out=alto1);
+    Not(in=go, out=ngo);
+    And(a=alto1, b=ngo, out=alto2);
+    And(a=alto2, b=nreset, out=altoN);
+    DFF(in=altoN, out=alto);
+    Not(in=alto, out=baixo);
 
     // ---- palavra dentro do setor (0-255) ----
     Inc16(in[0..7]=word, out[0..7]=wordInc);
@@ -88,16 +102,19 @@ CHIP IDE {
     DFF(in=drqN, out=drq);
 
     // ---- o disco ----
-    And(a=s0, b=wr, out=wr0);
-    And(a=wr0, b=drq, out=diskLoad);
-    Disk(sector=sector, word=word, in=data, load=diskLoad, out=diskOut);
+    And(a=sDado, b=wr, out=wrDado);
+    And(a=wrDado, b=baixo, out=guarda);
+    Register8(in=data, load=guarda, out=baixoW);   // o byte baixo espera o alto
+    And(a=wrDado, b=alto, out=wrAlto);
+    And(a=wrAlto, b=drq, out=diskLoad);
+    Disk(sector=sector, word=word, in[0..7]=baixoW, in[8..15]=data, load=diskLoad,
+         out[0..7]=diskLo, out[8..15]=diskHi);
+    Mux16(a[0..7]=diskLo, b[0..7]=diskHi, sel=alto, out[0..7]=diskByte);
 
     // ---- leitura ----
-    Mux8Way16(a=diskOut, b=false,
-              c[0..7]=count, c[8..15]=count, d[0..7]=lba0, d[8..15]=lba0,
-              e[0..7]=lba1, e[8..15]=lba1, f[0..7]=lba2, f[8..15]=lba2,
-              g[0..7]=drive, g[8..15]=drive,
-              h[3]=drq, h[4]=true, h[6]=true, h[11]=drq, h[12]=true, h[14]=true,
-              sel=a, out=regOut);
-    Mux16(a=false, b=regOut, sel=sel, out=dataOut);
+    Mux16(a=false, b[0..7]=diskHi, sel=alto, out[0..7]=erroOuAlto);
+    Mux8Way16(a[0..7]=diskByte, b[0..7]=erroOuAlto, c[0..7]=count, d[0..7]=lba0,
+              e[0..7]=lba1, f[0..7]=lba2, g[0..7]=drive,
+              h[3]=drq, h[4]=true, h[6]=true, sel=a, out[0..7]=regOut);
+    Mux16(a=false, b[0..7]=regOut, sel=sel, out[0..7]=dataOut);
 }

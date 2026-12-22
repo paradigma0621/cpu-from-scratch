@@ -1,4 +1,4 @@
-// Computador 8086 no Tang Nano 9K
+// Computador 8088 no Tang Nano 9K
 /**
  * As portas de vídeo e teclado que os programas de PC conhecem:
  *   60h        teclado: o código da última tecla apertada ou solta
@@ -8,13 +8,13 @@
  *   3DAh       estado: bit 3 = fora da área visível; bit 0 troca a cada leitura.
  *              No CGA de verdade o bit 0 marca a hora de escrever sem "neve"; aqui
  *              não há neve, e a troca só libera os programas que esperam por ela.
- * Entradas: port, wr e rd (escrita/leitura de E/S), bhe (a metade alta do
- * barramento vale), data, scan (código da tecla), foraDaTela.
- * Um OUT DX,AX em 3D4h grava o índice (AL) e o dado (AH) de uma vez.
+ * Entradas: port, wr e rd (escrita/leitura de E/S), data, scan (código da
+ * tecla), foraDaTela.
+ * Um OUT DX,AX em 3D4h vira dois ciclos: o índice (AL) em 3D4h, o dado (AH) em 3D5h.
  * Saídas: dataOut (0 nas outras portas) e lido (a CPU está lendo a porta 60h).
  */
 CHIP PortasPC {
-    IN port[16], wr, rd, bhe, data[16], scan[8], foraDaTela;
+    IN port[16], wr, rd, data[8], scan[8], foraDaTela;
     OUT dataOut[8], lido, cursor[16], inicio[16], forma[16], pisca;
 
     PARTS:
@@ -53,20 +53,18 @@ CHIP PortasPC {
     // ---- controlador de vídeo ----
     And(a=selCrt, b=wr, out=wrCrt);
     And(a=wrCrt, b=np0, out=wrIndice);
-    And(a=wrCrt, b=bhe, out=wrDado);
-    Register8(in=data[0..7], load=wrIndice, out[0..3]=guardado, out[0]=g0, out[1]=g1,
+    And(a=wrCrt, b=port[0], out=wrDado);
+    Register8(in=data, load=wrIndice, out[0..2]=qual, out[0]=g0, out[1]=g1,
               out[2]=g2, out[3]=g3);
-    // num OUT de 16 bits, o índice que vale é o que está chegando
-    Mux16(a[0..3]=guardado, b[0..3]=data[0..3], sel=wrIndice, out[0..2]=qual, out[3]=q3);
     // registradores 8 a 15: índice 1xxx
-    And(a=wrDado, b=q3, out=wrReg);
+    And(a=wrDado, b=g3, out=wrReg);
     DMux8Way(in=wrReg, sel=qual, a=r8, b=r9, c=r10, d=r11, e=r12, f=r13, g=r14, h=r15);
-    Register8(in=data[8..15], load=r10, out=formaIni);
-    Register8(in=data[8..15], load=r11, out=formaFim);
-    Register8(in=data[8..15], load=r12, out=iniHi);
-    Register8(in=data[8..15], load=r13, out=iniLo);
-    Register8(in=data[8..15], load=r14, out=curHi);
-    Register8(in=data[8..15], load=r15, out=curLo);
+    Register8(in=data, load=r10, out=formaIni);
+    Register8(in=data, load=r11, out=formaFim);
+    Register8(in=data, load=r12, out=iniHi);
+    Register8(in=data, load=r13, out=iniLo);
+    Register8(in=data, load=r14, out=curHi);
+    Register8(in=data, load=r15, out=curLo);
     Or16(a[0..7]=formaFim, a[8..15]=formaIni, b=false, out=forma);
     Or16(a[0..7]=iniLo, a[8..15]=iniHi, b=false, out=inicio);
     Or16(a[0..7]=curLo, a[8..15]=curHi, b=false, out=cursor);

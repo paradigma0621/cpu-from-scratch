@@ -1,5 +1,5 @@
 # =============================================================================
-#  Monitor de demonstração do Computador 8086 (ROM em F000:0000).
+#  Monitor de demonstração do Computador 8088 (ROM em F000:0000).
 #  Montado com:  python3 tools/monta.py sw/monitor.S
 #
 #  - imprime uma mensagem pela serial (COM1, porta 3F8h);
@@ -153,6 +153,6 @@ puthex:
         pop  cx
         ret
 
-msg_ola:    .asciz "Computador 8086 em HDL (nand2tetris)\r\n> "
+msg_ola:    .asciz "Computador 8088 em HDL (nand2tetris)\r\n> "
 msg_ticks:  .asciz "\r\nticks = "
 msg_prompt: .asciz "\r\n> "

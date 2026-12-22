@@ -1,6 +1,6 @@
-# Intel 8086: como rodar
+# Intel 8088: como rodar
 
-Todos os comandos partem de `machines/8086/`.
+Todos os comandos partem de `machines/8088/`.
 
 ## 1. Pré-requisitos
 
@@ -53,7 +53,7 @@ python3 tools/testa.py --verilog     # só o iverilog
 python3 tools/testa.py ALU8086 PIC   # só os chips cujo nome bate com o filtro
 ```
 
-Resultado esperado: os 75 testes passam nos dois simuladores.
+Resultado esperado: os 73 testes passam nos dois simuladores.
 
 Na interface gráfica: abra qualquer `hdl/*.hdl` no HardwareSimulator
 (`bash ../hack/tools/HardwareSimulator.sh`) e rode o `.tst` correspondente.
@@ -62,25 +62,29 @@ ROM com comandos `set ROM32K[i]`, calcula 6×7 com `MUL` e confere o resultado e
 
 ## 3. Conferir a CPU contra a SingleStepTests
 
-A amostra da suíte fica em `testes/sst/`. Se a pasta estiver vazia, baixe-a:
+Os testes foram capturados de um 8088 real. A amostra (~20 MB) fica em `testes/sst/`,
+fora do git. Baixe-a uma vez (~25 s):
 
 ```sh
-python3 tools/baixa_sst.py           # ~400 testes por opcode
+python3 tools/baixa_sst.py           # ~200 testes por opcode
 ```
 
 Depois rode:
 
 ```sh
-python3 tools/sst.py -n 50           # 50 testes por opcode (~2 min)
+python3 tools/sst.py                 # tudo: 84 mil testes (~15 s, mais ~15 s de compilação na 1ª vez)
+python3 tools/sst.py -w 2            # idem, com 2 estados de espera por acesso
 python3 tools/sst.py -v F6.7 27      # só alguns opcodes, com detalhes das falhas
 ```
 
-O log completo da última rodada grande fica em `build/sst_completo.log`.
+Além de registradores, flags e memória, ele confere cada acesso da EU ao barramento
+(tipo, endereço, byte e ordem). No fim, mostra os clocks gastos aqui e no chip real;
+essa parte é só uma medida, não um teste.
 
 ## 4. Rodar o computador com um programa
 
 ```sh
-python3 tools/roda.py sw/monitor.S --digita 'ola, 8086!\r'
+python3 tools/roda.py sw/monitor.S --digita 'ola, 8088!\r'
 ```
 
 O monitor imprime uma mensagem pela serial, ecoa em maiúsculas o que se digita
@@ -88,8 +92,8 @@ O monitor imprime uma mensagem pela serial, ecoa em maiúsculas o que se digita
 temporizador (IRQ0) já ocorreram:
 
 ```
-Computador 8086 em HDL (nand2tetris)
-> OLA, 8086!
+Computador 8088 em HDL (nand2tetris)
+> OLA, 8088!
 ticks = 001A
 >
 ```
@@ -172,7 +176,7 @@ python3 tools/roda.py sw/bios.S --disco misc/dos.img --ciclos 60000000 \
 ```
 
 ```
-BIOS do Computador 8086 (nand2tetris): 640 KB, disco IDE como A:
+BIOS do Computador 8088 (nand2tetris): 640 KB, disco IDE como A:
 Iniciando pelo disco...
 Current date is Sun  0-00-1980
 Enter new date: 
@@ -271,7 +275,7 @@ python3 tools/roda.py sw/bios.S --disco misc/dos.img --teclado --intervalo 20000
 
 ```
 A>hello um dois tres
-Ola! Este HELLO.COM foi montado no Linux e roda no 8086 de HDL.
+Ola! Este HELLO.COM foi montado no Linux e roda no 8088 de HDL.
 Linha de comando: [ um dois tres]
 ```
 
@@ -301,7 +305,7 @@ A>asm hello.asm
 HELLO.COM: 132 bytes
 ```
 
-Os testes comparam a saída com a do NASM, no Linux, no DOS do QEMU e no 8086
+Os testes comparam a saída com a do NASM, no Linux, no DOS do QEMU e no 8088
 de HDL:
 
 ```sh
@@ -317,7 +321,7 @@ $EDITOR microcodigo/8086.uasm
 python3 tools/uasm.py                # regera as 4 ROMs em hdl/ e o 8086.lst
 python3 testes/gera_testes.py        # atualiza os .cmp do UcodeROM e do DispatchROM
 python3 tools/sst.py                 # confere que nada quebrou
-python3 tools/rom_circ.py --verifica # leva as ROMs novas para o logisim/computador8086.circ
+python3 tools/rom_circ.py --verifica # leva as ROMs novas para o logisim/computador8088.circ
 ```
 
 O `rom_circ.py` refaz só os quatro subcircuitos de ROM do `.circ` (uma célula por
@@ -331,7 +335,7 @@ a tabela-verdade inteira com o HDL. A cópia que o Logisim lê fica em
 ```sh
 python3 tools/gera_verilog.py        # só traduz o HDL para build/gen/
 python3 tools/diagrama.py            # redesenha docs/hierarquia.png/.svg
-python3 tools/hdl_circ.py Disk IDE   # (re)gera esses circuitos no logisim/computador8086.circ
+python3 tools/hdl_circ.py Disk IDE   # (re)gera esses circuitos no logisim/computador8088.circ
 python3 tools/disco_logisim.py teste.img  # imagem de disco -> teste.logisim.hex
 ```
 

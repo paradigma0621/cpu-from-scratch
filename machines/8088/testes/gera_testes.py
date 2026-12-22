@@ -168,8 +168,6 @@ def t_small():
         return {"lo": p & 0xFFFF, "hi": p >> 16}
     write_test("AddressAdder", [("seg", 16), ("off", 16)], [("lo", 16), ("hi", 4)], steps, m)
 
-    write_test("Mod6Inc", [("in", 3)], [("out", 3)], [({"in": v}, "eval") for v in range(6)],
-               lambda i: {"out": (i["in"] + 1) % 6})
 
 
 def shifter(a, kind, byte, cfi):
@@ -469,46 +467,44 @@ def t_layer3():
                                     ("cf", 1)], steps, m_fl, show=["bus", "loadAll", "loadLow", "aluWrite"])
 
     # PrefetchQueue
-    q = {"m": [0] * 6, "rp": 0, "wp": 0, "n": 0}
+    q = {"m": [0] * 4, "rp": 0, "wp": 0, "n": 0}
 
     def m_pq(i, kind):
         if kind == "clock":
             if i["flush"]:
                 q["rp"] = q["wp"] = q["n"] = 0
+                if i["wr"]:
+                    q["m"][m_pq.wp] = i["b"]    # grava, mas a fila fica vazia
             else:
                 if i["pop"]:
-                    q["rp"] = (q["rp"] + 1) % 6
+                    q["rp"] = (q["rp"] + 1) % 4
                     q["n"] -= 1
-                if i["wr1"] or i["wr2"]:
-                    q["m"][q["wp"]] = i["b0"]
-                    q["wp"] = (q["wp"] + 1) % 6
+                if i["wr"]:
+                    q["m"][q["wp"]] = i["b"]
+                    q["wp"] = (q["wp"] + 1) % 4
                     q["n"] += 1
-                if i["wr2"]:
-                    q["m"][q["wp"]] = i["b1"]
-                    q["wp"] = (q["wp"] + 1) % 6
-                    q["n"] += 1
+            m_pq.wp = q["wp"]
         n = q["n"]
-        return {"head": q["m"][q["rp"]], "count": n, "empty": int(n == 0),
-                "room1": int(n <= 5), "room2": int(n <= 4)}
+        return {"head": q["m"][q["rp"]], "count": n, "empty": int(n == 0), "room": int(n <= 3)}
+    m_pq.wp = 0
     steps, n = [], 0
-    for _ in range(150):
-        d = {"b0": R.getrandbits(8), "b1": R.getrandbits(8), "wr1": 0, "wr2": 0, "pop": 0, "flush": 0}
-        if R.random() < 0.05:
+    for k in range(250):
+        d = {"b": R.getrandbits(8), "wr": 0, "pop": 0, "flush": 0}
+        if R.random() < 0.04:
             d["flush"] = 1
+            d["wr"] = R.randint(0, 1) if n < 4 else 0
             n = 0
         else:
-            if n > 0 and R.random() < 0.5:
+            # ora enche, ora esvazia, para passar por todas as contagens
+            cheia = 0.75 if k // 25 % 2 == 0 else 0.3
+            if n > 0 and R.random() < 1 - cheia:
                 d["pop"] = 1
-            room = 6 - n + d["pop"]
-            k = R.random()
-            if k < 0.4 and room >= 2 and n - d["pop"] <= 4:
-                d["wr2"] = 1
-            elif k < 0.7 and room >= 1 and n - d["pop"] <= 5:
-                d["wr1"] = 1
-            n = n - d["pop"] + d["wr1"] + 2 * d["wr2"]
+            if n < 4 and R.random() < cheia:
+                d["wr"] = 1
+            n = n - d["pop"] + d["wr"]
         steps.append((d, "clock"))
-    clocked_test("PrefetchQueue", [("b0", 8), ("b1", 8), ("wr1", 1), ("wr2", 1), ("pop", 1), ("flush", 1)],
-                 [("head", 8), ("count", 3), ("empty", 1), ("room1", 1), ("room2", 1)], steps, m_pq)
+    clocked_test("PrefetchQueue", [("b", 8), ("wr", 1), ("pop", 1), ("flush", 1)],
+                 [("head", 8), ("count", 3), ("empty", 1), ("room", 1)], steps, m_pq)
 
     # LoopCounter
     lc = {"v": 0}
@@ -616,16 +612,16 @@ def t_control():
 # Camada 5: computador
 # ----------------------------------------------------------------------------
 def t_computer():
-    st = {"a": 0, "h": 0, "b": 0}
+    st = {"a": 0, "h": 0}
 
     def m_al(i, kind):
         if kind == "clock" and i["ale"]:
-            st.update(a=i["ad"], h=i["ahi"], b=i["bhe"])
-        return {"addr": st["a"], "addrHi": st["h"], "bheL": st["b"]}
-    steps = [({"ad": r16(), "ahi": R.getrandbits(4), "bhe": R.randint(0, 1),
+            st.update(a=i["ad"], h=i["ahi"])
+        return {"addr": i["a"] << 8 | st["a"], "addrHi": st["h"]}      # A15..8 passam direto
+    steps = [({"ad": R.getrandbits(8), "a": R.getrandbits(8), "ahi": R.getrandbits(4),
                "ale": R.randint(0, 1)}, "clock") for _ in range(30)]
-    clocked_test("AddressLatch", [("ad", 16), ("ahi", 4), ("bhe", 1), ("ale", 1)],
-                 [("addr", 16), ("addrHi", 4), ("bheL", 1)], steps, m_al)
+    clocked_test("AddressLatch", [("ad", 8), ("a", 8), ("ahi", 4), ("ale", 1)],
+                 [("addr", 16), ("addrHi", 4)], steps, m_al)
 
     ports = [0x20, 0x21, 0x22, 0x1F, 0x40, 0x43, 0x44, 0x3F, 0x3F8, 0x3FD, 0x3FF, 0x3F7, 0x400,
              0x420, 0x2021, 0xFFFF, 0] + [R.getrandbits(16) for _ in range(20)]
@@ -768,23 +764,26 @@ def t_ide():
     Gerador aleatório próprio, para não mudar os valores dos outros testes."""
     Ri = random.Random(1990)
     d = {"count": 0, "lba0": 0, "lba1": 0, "lba2": 0, "drive": 0, "prev": 0,
-         "word": 0, "sector": 0, "left": 0, "drq": 0, "disk": {}}
-
-    def dup(b):
-        return b | b << 8
+         "word": 0, "sector": 0, "left": 0, "drq": 0, "alto": 0, "baixoW": 0, "disk": {}}
 
     def m(i, kind):
         s = [int(i["sel"] and i["a"] == k) for k in range(8)]
         if kind == "clock":
-            c = i["data"] & 0xFF
+            c = i["data"]
+            dado = s[0] or (s[1] and d["alto"])
             go = s[7] and i["wr"] and (c & 0b11001110) == 0 and c & 0x20
-            acc = int(bool(s[0] and (i["rd"] or i["wr"])))
-            step = d["prev"] and not acc and d["drq"]
+            acc = int(bool(dado and (i["rd"] or i["wr"])))
+            fim = d["prev"] and not acc and d["drq"]
+            step = fim and d["alto"]
             sec_end = step and d["word"] == 255
             left_dec = (d["left"] - 1) & 0xFF
             done = sec_end and left_dec == 0
-            if s[0] and i["wr"] and d["drq"]:
-                d["disk"][(d["sector"], d["word"])] = i["data"]
+            if dado and i["wr"]:
+                if not d["alto"]:
+                    d["baixoW"] = c
+                elif d["drq"]:
+                    d["disk"][(d["sector"], d["word"])] = c << 8 | d["baixoW"]
+            d["alto"] = int(bool(d["alto"] ^ bool(fim) and not go and not i["reset"]))
             word = 0 if go else (d["word"] + 1) & 0xFF if step else d["word"]
             sector = (d["lba1"] << 8 | d["lba0"]) if go else \
                 (d["sector"] + 1) & 0xFFFF if sec_end else d["sector"]
@@ -797,14 +796,13 @@ def t_ide():
         if not i["sel"]:
             return {"dataOut": 0}
         a = i["a"]
-        if a == 0:
-            v = d["disk"].get((d["sector"], d["word"]), 0)
-        elif a == 1:
-            v = 0
+        if a == 0 or a == 1:
+            w = d["disk"].get((d["sector"], d["word"]), 0)
+            v = w >> 8 if d["alto"] else w & 0xFF if a == 0 else 0
         elif a == 7:
-            v = dup(0x50 | d["drq"] << 3)
+            v = 0x50 | d["drq"] << 3
         else:
-            v = dup(d[{2: "count", 3: "lba0", 4: "lba1", 5: "lba2", 6: "drive"}[a]])
+            v = d[{2: "count", 3: "lba0", 4: "lba1", 5: "lba2", 6: "drive"}[a]]
         return {"dataOut": v}
 
     z = {"sel": 0, "a": 0, "wr": 0, "rd": 0, "data": 0, "reset": 0}
@@ -821,13 +819,18 @@ def t_ide():
     # gravar: 2 setores a partir do LBA 5 (comando 30h)
     steps += [reg(2, 2), reg(3, 5), reg(4, 0), reg(5, 0), reg(6, 0xE0), reg(7, 0x30), st_(sel=1, a=7)]
     for n in range(512):
-        steps.append(st_(sel=1, a=0, wr=1, data=Ri.getrandbits(16)))
+        steps.append(st_(sel=1, a=0, wr=1, data=Ri.getrandbits(8)))
         steps.append(st_() if n % 64 else st_(sel=1, a=7))   # de vez em quando lê o status
+        # o byte alto, em 1F1h (OUT DX,AX) ou de novo em 1F0h (dois OUT DX,AL)
+        steps.append(st_(sel=1, a=int(n % 5 != 0), wr=1, data=Ri.getrandbits(8)))
+        steps.append(st_())
     steps.append(st_(sel=1, a=7))                              # DRQ desligado
     # ler: 1 setor no LBA 6 (comando 21h); lê o status e registradores no meio
     steps += [reg(2, 1), reg(3, 6), reg(7, 0x21)]
     for n in range(256):
         steps.append(st_(sel=1, a=0, rd=1))
+        steps.append(st_())
+        steps.append(st_(sel=1, a=int(n % 7 != 0), rd=1))
         if n % 50 == 7:
             steps.append(st_("eval", sel=1, a=0, rd=1))        # leitura sem clock
             steps.append(st_(sel=1, a=Ri.choice([2, 3, 4, 7])))
@@ -835,17 +838,20 @@ def t_ide():
     steps.append(st_(sel=1, a=7))
     # comando desconhecido (ECh) não liga o DRQ; acesso ao dado sem DRQ não avança
     steps += [reg(7, 0xEC), st_(sel=1, a=7), st_(sel=1, a=0, rd=1), st_(), st_(sel=1, a=0)]
-    # ler de novo o LBA 5: 3 palavras, depois reset no meio do comando
-    steps += [reg(3, 5), reg(7, 0x20)]
-    for _ in range(3):
-        steps += [st_(sel=1, a=0, rd=1), st_(sel=1, a=0, rd=1), st_()]
+    # 1F1h sem byte pendente é o registrador de erro: 0, e não avança
+    steps += [reg(3, 5), reg(7, 0x20), st_(sel=1, a=1, rd=1), st_()]
+    # ler de novo o LBA 5: 3 bytes, um comando novo, mais 3, depois reset no meio do comando
+    for _ in range(2):
+        steps += [reg(3, 5), reg(7, 0x20)]
+        for _ in range(3):
+            steps += [st_(sel=1, a=0, rd=1), st_(sel=1, a=0, rd=1), st_()]
     steps += [st_(sel=1, a=0), st_(reset=1), st_(sel=1, a=7)]
     # registradores com valores aleatórios
     for _ in range(20):
         steps.append(st_(Ri.choice(["clock", "eval"]), sel=Ri.randint(0, 1), a=Ri.randint(1, 7),
-                         wr=int(Ri.random() < 0.5), data=Ri.getrandbits(16) & 0xFF4E))
-    clocked_test("IDE", [("sel", 1), ("a", 3), ("wr", 1), ("rd", 1), ("data", 16), ("reset", 1)],
-                 [("dataOut", 16)], steps, m)
+                         wr=int(Ri.random() < 0.5), data=Ri.getrandbits(8) & 0x4E))
+    clocked_test("IDE", [("sel", 1), ("a", 3), ("wr", 1), ("rd", 1), ("data", 8), ("reset", 1)],
+                 [("dataOut", 8)], steps, m)
 
 
 if __name__ == "__main__":

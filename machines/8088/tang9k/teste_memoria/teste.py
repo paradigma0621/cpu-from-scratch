@@ -198,7 +198,7 @@ def main():
                 sys.exit("a imagem precisa ter no máximo 2 MB")
             ok = grava_flash(p, dados, DISCO)
             print("gravado e conferido na flash" if ok else "FALHA: a flash não ficou igual à imagem")
-            p.copia(DISCO, 2 * MB)              # o mesmo que o 8086 fará ao ligar
+            p.copia(DISCO, 2 * MB)              # o mesmo que o 8088 fará ao ligar
             ram = p.le("R", MB, len(dados)) == dados
             print("cópia na PSRAM idêntica à imagem" if ram else "FALHA: a cópia na PSRAM ficou diferente")
             sys.exit(not (ok and ram))

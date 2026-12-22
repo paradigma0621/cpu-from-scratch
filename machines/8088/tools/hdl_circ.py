@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera circuitos do logisim/computador8086.circ a partir dos .hdl.
+"""Gera circuitos do logisim/computador8088.circ a partir dos .hdl.
 
 Uso: hdl_circ.py [--circ arquivo.circ] Chip [Chip ...]
 
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(N2T, "fpga", "tools"))
 import hdl2v  # noqa: E402
 
 HDL_DIRS = [os.path.join(ROOT, "hdl")] + [os.path.join(N2T, "projects", d) for d in ("1", "2", "3/a")]
-CIRC = os.path.join(ROOT, "logisim", "computador8086.circ")
+CIRC = os.path.join(ROOT, "logisim", "computador8088.circ")
 IND = "  "
 FONT = '<a name="labelfont" val="SansSerif plain 12"/>'
 
@@ -196,6 +196,12 @@ def appear(name, ins, outs, pinpos):
 # ----------------------------------------------------------------------------
 # Geração
 # ----------------------------------------------------------------------------
+def sobrepoe(faixas):
+    """Algum bit aparece em mais de uma faixa (out[4..5]=x, out[4]=y)?"""
+    bits = [b for lo, hi in faixas for b in range(lo, hi + 1)]
+    return len(bits) != len(set(bits))
+
+
 def gen_circuit(chip, circ):
     name = chip["name"]
     widths = {n: w for n, w in chip["ins"] + chip["outs"]}
@@ -266,6 +272,16 @@ def gen_circuit(chip, circ):
                     continue
             if len(lst) == 1 and lst[0][0] is None:
                 rhs = lst[0][1]
+            elif side == "R" and (any(l is None for l, _ in lst) or sobrepoe([l for l, _ in lst])):
+                # o mesmo bit de saída com vários nomes: um fio próprio e, na coluna dos
+                # splitters, uma ligação para cada nome (inteiro ou faixa de bits)
+                lab = "%s_%d_%s" % (p["chip"], k, pin)
+                for l, r in lst:
+                    if l is None:
+                        splits.append(("alias", lab, w, [None], [r]))
+                    else:
+                        splits.append(("split", lab, w, [l], [r]))
+                rhs = (lab, None)
             elif any(l is None for l, _ in lst):
                 sys.exit("%s: %s.%s ligado a vários nomes inteiros; não suportado" % (name, p["chip"], pin))
             else:                                    # faixas de bits: splitter
@@ -306,6 +322,11 @@ def gen_circuit(chip, circ):
                      wire(sx + 20, sy + 10, sx + 40, sy + 10)]
             body += net_of((rhss[0], None), groups[0][1] - groups[0][0] + 1, "west", sx + 40, sy + 10)
             sy += 50
+            continue
+        if kind == "alias":
+            body += [tunnel(sx, sy, "east", lab, w), wire(sx, sy, sx + 40, sy)]
+            body += net_of(rhss[0], w, "west", sx + 40, sy)
+            sy += 30
             continue
         # join: completa os bits sem ligação com 0; split: deixa de fora
         g = sorted(zip(groups, rhss), key=lambda t: t[0][0])

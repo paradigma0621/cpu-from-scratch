@@ -1,11 +1,14 @@
-// O computador 8086 da placa, sem as peças do chip Gowin (é o que a simulação
-// testa): o Computer8086Tang, a BIOS em BSRAM, a serial, o teclado, o disco na
+// O computador 8088 da placa, sem as peças do chip Gowin (é o que a simulação
+// testa): o Computer8088Tang, a BIOS em BSRAM, a serial, o teclado, o disco na
 // flash e a ponte entre a CPU e a PSRAM.
+//
+// O 8088 pede um byte por vez; a PSRAM, a BIOS e o disco são de 16 bits. Na leitura,
+// A0 escolhe a metade da palavra; na escrita, m_be grava só a metade certa.
 //
 // Dois clocks que saem do mesmo PLL: 'clk' (54 MHz, memória) e 'clk_cpu'
 // (clk / 4 = 13,5 MHz). A CPU feita de Nand só chega a ~20 MHz.
 //
-// PSRAM, em palavras: 00000-7FFFF = 1 MB do 8086; 80000-17FFFF = disco (2 MB).
+// PSRAM, em palavras: 00000-7FFFF = 1 MB do 8088; 80000-17FFFF = disco (2 MB).
 module sistema #(
     parameter CLK_CPU_HZ = 13_500_000,
     parameter BAUD       = 115_200,
@@ -49,10 +52,11 @@ module sistema #(
     always @(posedge clk_cpu) rst <= {rst[1:0], reset || reset_cpu || !pronto};
     wire       cpu_reset = rst[2];
 
-    wire [15:0] addr, d_cpu, dk_sector, dk_in;
+    wire [15:0] addr, dk_sector, dk_in;
+    wire [7:0]  d_cpu;
     wire [3:0]  addr_hi;
     wire [7:0]  dk_word, tx_data, rx_data;
-    wire        bhe, mem_rd, mem_wr, disk_rd, dk_load, tx_strobe, tx_busy, rx_strobe;
+    wire        mem_rd, mem_wr, disk_rd, dk_load, tx_strobe, tx_busy, rx_strobe;
     reg  [15:0] dado = 16'd0;               // a última palavra lida da PSRAM (clk)
     reg  [15:0] rom_q = 16'd0;
 
@@ -65,6 +69,7 @@ module sistema #(
         lido_c     <= lido;
         gravando_c <= gravando;
     end
+    wire [15:0] palavra = na_rom ? rom_q : dado;
     wire ready = le_psr ? lido_c : gr_psr ? !gravando_c : 1'b1;
 
     // O temporizador do PC conta a 1,193182 MHz.
@@ -92,10 +97,10 @@ module sistema #(
     reg [1:0] fora_tela = 2'b00;
     always @(posedge clk_cpu) fora_tela <= {fora_tela[0], v_fora};
 
-    n2t_Computer8086Tang u_comp (
+    n2t_Computer8088Tang u_comp (
         .clk(clk_cpu), .ce(1'b1), .reset(cpu_reset),
-        .addr(addr), .addrHi(addr_hi), .memBhe(bhe), .dataOut(d_cpu),
-        .memRd(mem_rd), .memWr(mem_wr), .memIn(na_rom ? rom_q : dado),
+        .addr(addr), .addrHi(addr_hi), .dataOut(d_cpu),
+        .memRd(mem_rd), .memWr(mem_wr), .memIn(addr[0] ? palavra[15:8] : palavra[7:0]),
         .ready(ready), .timerHold(!tick), .diskRd(disk_rd),
         .dkSector(dk_sector), .dkWord(dk_word), .dkIn(dk_in), .dkLoad(dk_load), .dkOut(dado),
         .rxData(rx_data), .rxStrobe(rx_strobe),
@@ -172,9 +177,9 @@ module sistema #(
                     marca_bloco <= dk_sector[11:3];
                 end
                 w_addr <= dk_load ? a_disk : a_ram;
-                w_d    <= dk_load ? dk_in : d_cpu;
-                w_be   <= dk_load ? 2'b11 : {bhe, !addr[0]};
-                if (!dk_load && {addr_hi, addr[15:14]} == 6'b1011_10) v_en <= {bhe, !addr[0]};
+                w_d    <= dk_load ? dk_in : {d_cpu, d_cpu};
+                w_be   <= dk_load ? 2'b11 : {addr[0], !addr[0]};
+                if (!dk_load && {addr_hi, addr[15:14]} == 6'b1011_10) v_en <= {addr[0], !addr[0]};
             end
             if (!le_psr) lido <= 1'b0;
             else if (!lido && !quer && !lendo) begin

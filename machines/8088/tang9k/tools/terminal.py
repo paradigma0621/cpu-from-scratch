@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Teclado do 8086 da placa, neste terminal: a tela do DOS está no HDMI.
+"""Teclado do 8088 da placa, neste terminal: a tela do DOS está no HDMI.
 
 Uso: terminal.py [/dev/ttyUSBx]          Ctrl+] sai
      terminal.py --digita "dir\\r" [--ate TEXTO] [--segundos N]

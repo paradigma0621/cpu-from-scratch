@@ -3,7 +3,7 @@
 O `.bin` gerado por `tools/monta.py` não é um programa do Linux: não tem
 cabeçalho ELF, é código de 16 bits em modo real e acessa as portas de E/S
 direto. É a **ROM de uma máquina sem sistema operacional**, ou seja, o programa
-faz o papel da BIOS. Como o Computador 8086 segue as mesmas convenções de um PC,
+faz o papel da BIOS. Como o Computador 8088 segue as mesmas convenções de um PC,
 o QEMU consegue usar esse arquivo como a BIOS de um PC emulado.
 
 ```sh
@@ -43,7 +43,7 @@ Para ver o código de máquina, rode os três comandos à mão e depois
 ## 2. Por que o QEMU executa esse arquivo
 
 Nada aqui é específico do QEMU. São convenções do **PC IBM**, herdadas do
-próprio 8086, que o Computador 8086 deste repositório também segue.
+próprio 8086, que o Computador 8088 deste repositório também segue.
 
 ### 2.1 O reset começa 16 bytes antes do fim do 1º megabyte
 
@@ -127,13 +127,13 @@ Como o seu `.bin` substitui a BIOS, ninguém prepara a máquina antes dele:
 - **`hlt` com `cli` para de vez.** O programa termina, mas o QEMU continua
   aberto; saia com Ctrl+A X.
 
-## 3. Onde o QEMU e o Computador 8086 diferem
+## 3. Onde o QEMU e o Computador 8088 diferem
 
 O QEMU é um PC de verdade, não o seu hardware. Ele serve para acertar o
 programa rápido; depois confirme com `tools/roda.py`, que executa as suas
 portas lógicas.
 
-| Assunto | Computador 8086 | PC do QEMU |
+| Assunto | Computador 8088 | PC do QEMU |
 |---|---|---|
 | RAM | 00000–EFFFF (960 KB) | 00000–9FFFF (640 KB); A0000–BFFFF é vídeo, C0000–EFFFF são ROMs de placas |
 | PIC 8259 (20h–21h) | simplificado: 21h é a máscara, 20h é o EOI, sem ICW | completo: precisa da inicialização ICW1–ICW4; sem ela, as interrupções não chegam como o programa espera |

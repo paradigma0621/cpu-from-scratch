@@ -29,7 +29,7 @@
 1:      push cx
         mov  al, cl
         call grava1
-        mov  cx, 2500                  # ~3 ms
+        mov  cx, 1500                  # com o grava1, ~3 ms
 2:      loop 2b
         pop  cx
         dec  cl

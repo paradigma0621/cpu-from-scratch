@@ -1,6 +1,6 @@
 # Como eu compilo o arquivo assembly e posteriormente carrego ele na minha máquina dos HDLs?
 
-São dois passos, ambos a partir de `machines/8086/`.
+São dois passos, ambos a partir de `machines/8088/`.
 
 ## 1. Montar o assembly
 
@@ -20,7 +20,7 @@ O programa precisa começar com `.code16` e `.arch i8086`. Se você não definir
 python3 tools/roda.py sw/meu.S --ciclos 200000
 ```
 
-Ele já chama o `monta.py` sozinho. Depois traduz os seus HDLs atuais para Verilog e simula o `Computer8086` com o `meu.bin` na ROM (o `sim/prims/ROM32K.v` lê o `.bin` direto). A saída da serial aparece no terminal. Para mandar entrada pela serial, use `--digita 'texto\r'`.
+Ele já chama o `monta.py` sozinho. Depois traduz os seus HDLs atuais para Verilog e simula o `Computer8088` com o `meu.bin` na ROM (o `sim/prims/ROM32K.v` lê o `.bin` direto). A saída da serial aparece no terminal. Para mandar entrada pela serial, use `--digita 'texto\r'`.
 
 **Opção B: simulador oficial (HardwareSimulator)**
 
@@ -28,7 +28,7 @@ Aqui o hardware usado é direto o `.hdl`, sem tradução para Verilog, mas é be
 
 1. Crie `hdl/Meu.tst` baseado no `hdl/ComputerOla.tst`, com as duas linhas de marcação da ROM:
    ```
-   load Computer8086.hdl,
+   load Computer8088.hdl,
    output-file Meu.out,
    output-list txData%X1.2.1;
 

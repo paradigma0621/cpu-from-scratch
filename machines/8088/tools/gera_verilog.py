@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Traduz os .hdl do computador 8086 para Verilog (build/gen/) usando o
+"""Traduz os .hdl do computador 8088 para Verilog (build/gen/) usando o
 tradutor do projeto Hack (../hack/fpga/tools/hdl2v.py), sem modificá-lo.
 
 Os chips básicos (Not, And, Mux16, Add16, Register...) são os SEUS, dos

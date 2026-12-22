@@ -3,7 +3,7 @@
 // Ao fim, txData deve ser 2Ah (42, o caractere '*').
 // A ROM (sw/ola.bin) é escrita pelos "set ROM32K[i]" abaixo; para regerar:
 //   python3 tools/monta.py sw/ola.S && python3 tools/rom_tst.py sw/ola.bin hdl/ComputerOla.tst
-load Computer8086.hdl,
+load Computer8088.hdl,
 output-file ComputerOla.out,
 compare-to ComputerOla.cmp,
 output-list txData%X1.2.1;

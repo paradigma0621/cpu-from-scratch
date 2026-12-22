@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regera as ROMs de microcódigo do logisim/computador8086.circ a partir do HDL.
+"""Regera as ROMs de microcódigo do logisim/computador8088.circ a partir do HDL.
 
 Uso: rom_circ.py [--verifica] [arquivo.circ]
 
@@ -23,7 +23,7 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 HDL = os.path.join(ROOT, "hdl")
-CIRC = os.path.join(ROOT, "logisim", "computador8086.circ")
+CIRC = os.path.join(ROOT, "logisim", "computador8088.circ")
 ROMS = ["UcodeROM", "DispatchROM", "TranslationROM", "GroupDecodeROM"]
 # o logisim-evolution do snap só lê arquivos dentro da pasta dele
 SNAPDIR = os.path.expanduser("~/snap/logisim-evolution/common/rom_circ")
