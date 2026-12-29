@@ -112,17 +112,18 @@ cx_dec:     CX -> TMPA, word
 ; IP <- IP + TMPB (desvio relativo)
 jrel:       IP -> TMPA, word
             alu ADD, SIGMA -> IP, word, rni
-; interrupção: TMPC = número do vetor
-int_comum:  FLAGS -> OPR, word, call push
-            CS -> OPR, word, clit, call push
-            IP -> OPR, word, call push
-            TMPC -> TMPA, word
+; interrupção: TMPC = número do vetor. Como no chip real, lê o vetor antes de empilhar.
+int_comum:  TMPC -> TMPA, word
             TMPC -> TMPB, word
             alu ADD, SIGMA -> TMPA, word          ; 2n
             TMPA -> TMPB, word
             alu ADD, SIGMA -> IND, word           ; 4n
             rd ZERO, word, ind+, OPR -> TMPB      ; novo IP
-            rd ZERO, word, OPR -> CS              ; novo CS
+            rd ZERO, word, OPR -> TMPC            ; novo CS
+            FLAGS -> OPR, word, call push
+            CS -> OPR, word, clit, call push
+            TMPC -> CS, word
+            IP -> OPR, word, call push
             TMPB -> IP, word, rni
 ; erro de divisão (INT 0). No 8086 o IP empilhado é o da instrução seguinte.
 div0:       #0 -> TMPC, word
@@ -211,10 +212,10 @@ shift:      rdrm, R -> TMPA, jmp shift_cl if OPB1
             alu XS, F, SIGMA -> R
             wrrm, rni
 shift_cl:   CL -> CNT                             ; o 8086 não mascara CL
-            rni if CNTZ
+            jmp shift_fim if CNTZ                 ; CL = 0: grava de volta mesmo assim
 shift_lp:   alu XS, F, SIGMA -> TMPA, cntdec
             jmp shift_lp ifn CNTZ
-            TMPA -> R
+shift_fim:  TMPA -> R
             wrrm, rni
 
 ; ---- ajustes decimais ----

@@ -16,7 +16,7 @@ interrupções, porta serial e disco IDE.
 
 - [x] Chips das camadas 1–5 (lógica → computador), cada um com `.tst`/`.cmp`
 - [x] Todos os chips carregam e rodam no simulador oficial (HardwareSimulator)
-- [x] Microcódigo: 490 microinstruções, montado por `tools/uasm.py`
+- [x] Microcódigo: 496 microinstruções, montado por `tools/uasm.py`
 - [x] Conjunto de instruções do 8086 completo, incluindo as não documentadas
 - [x] Conferido contra ~120 mil testes da suíte SingleStepTests (estados
       capturados de um Intel 80C86A real)
