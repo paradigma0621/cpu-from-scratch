@@ -41,7 +41,7 @@ diff -ur -x '*.tst' -x '*.cmp' -x '*.out' -x '*ROM.hdl' machines/8086/hdl machin
 ```
 
 Comparar com o 8088 real, acesso por acesso, mostrou dois pontos em que o microcódigo do
-8086 dava o resultado certo por um caminho diferente. Aqui estão corrigidos:
+8086 dava o resultado certo por um caminho diferente. Já estão corrigidos nas duas máquinas:
 
 - a interrupção lê o vetor **antes** de empilhar FLAGS, CS e IP (antes, lia depois);
 - deslocamento com CL = 0 grava o operando de volta na memória, mesmo sem mudá-lo.
@@ -63,7 +63,8 @@ Comparar com o 8088 real, acesso por acesso, mostrou dois pontos em que o microc
 - [x] Assembler 8086 que roda dentro do DOS (`sw/dos/asm`), igual ao NASM byte a byte
 - [x] Depurador no DOS (`sw/dbg`): passo a passo, breakpoints, linhas do fonte e rótulos do `.MAP`
 - [x] Circuito no Logisim Evolution, com o disco IDE: gerado a partir dos `.hdl` e com a
-      fiação conferida com eles; falta rodar o computador inteiro na interface
+      fiação conferida com eles; o computador inteiro já roda o `ola.S`;
+      falta testar a BIOS e o disco
 - [ ] FPGA (Tang Nano 9K): bitstream pronto e simulado (boot do DOS, vídeo, teclado e
       disco); falta gravar na placa ([`tang9k/`](tang9k/README.md))
 
