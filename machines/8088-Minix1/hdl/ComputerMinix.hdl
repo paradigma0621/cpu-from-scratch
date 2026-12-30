@@ -1,0 +1,81 @@
+// Computador 8088-Minix1 -- camada 5 (computador)
+/**
+ * O PC que o MINIX 1.1 espera encontrar, em volta do 8088 de ../8088:
+ *   CPU8088, AddressLatch, Memory8088, PIC8259, PIT8253, UART8250   os de ../8088/hdl
+ *   FDC765    controladora de disquete (3F2h-3F5h, IRQ6), no lugar do disco IDE
+ *   DMA8237   leva os bytes do disquete para a memória (canal 2)
+ *   PortasPC  teclado (60h-61h, IRQ1) e vídeo do CGA (3D4h-3DAh)
+ * O DMA e a CPU dividem a memória: no clock em que dack = 1 ela é do DMA, e a CPU, se
+ * estiver no meio de um acesso à memória, espera um clock (ready = 0). O 8237 de verdade
+ * tira a CPU do barramento (HOLD/HLDA); o efeito é o mesmo, com menos peças.
+ * A serial não é usada pelo MINIX 1.1: serve para os programas de teste.
+ * Pinos:
+ *   discoA/discoB      qual dos quatro disquetes está em cada unidade
+ *   scan/teclaIrq      código da tecla e o seu pedido; teclaLida: a CPU leu a porta 60h
+ *   timerHold          1 = o temporizador não conta neste clock
+ *   vGrava/vAddr/vData cada byte gravado na memória de vídeo (B8000-BBFFF)
+ *   cursor/inicio/forma  registradores do vídeo
+ */
+CHIP ComputerMinix {
+    IN reset, timerHold, discoA[2], discoB[2], scan[8], teclaIrq, rxData[8], rxStrobe;
+    OUT teclaLida, vGrava, vAddr[14], vData[8], cursor[16], inicio[16], forma[16],
+        txData[8], txStrobe;
+
+    PARTS:
+    CPU8088(dataIn=cpuIn, ready=ready, intr=intr, nmi=false, reset=reset,
+            ad=ad, a=a815, ahi=ahi, ale=ale, rd=rd, wr=wr, iom=io, inta=inta);
+    AddressLatch(ad=ad, a=a815, ahi=ahi, ale=ale,
+                 addr=addr, addr[0]=a0, addr[0..1]=a01, addr[0..2]=a012, addrHi=addrHi);
+
+    // ---- memória: da CPU ou do DMA ----
+    Not(in=io, out=mem);
+    And(a=wr, b=mem, out=cpuWrite);
+    And(a=dack, b=mem, out=espere);
+    Not(in=espere, out=ready);
+    Mux16(a=addr, b=dmaAddr, sel=dack, out=mAddr, out[0..13]=vAddr, out[14]=m14, out[15]=m15);
+    Mux16(a[0..3]=addrHi, b[0..3]=dmaPag, sel=dack, out[0..3]=mHi,
+          out[0]=m16, out[1]=m17, out[2]=m18, out[3]=m19);
+    Mux16(a[0..7]=ad, b[0..7]=discoByte, sel=dack, out[0..7]=mIn, out[0..7]=vData);
+    Mux(a=cpuWrite, b=paraMem, sel=dack, out=mWrite);
+    Memory8088(addr=mAddr, addrHi=mHi, in=mIn, write=mWrite, out=memOut);
+
+    // ---- gravação no vídeo: 1011 10 ----
+    Not(in=m18, out=n18);
+    Not(in=m14, out=n14);
+    And(a=m19, b=n18, out=v1);
+    And(a=m17, b=m16, out=v2);
+    And(a=m15, b=n14, out=v3);
+    And(a=v1, b=v2, out=v4);
+    And(a=v4, b=v3, out=noVideo);
+    And(a=noVideo, b=mWrite, out=vGrava);
+
+    // ---- E/S ----
+    And(a=wr, b=io, out=ioWr);
+    And(a=rd, b=io, out=ioRd);
+    IODecoder(port=addr, pic=pPic, pit=pPit, uart=pUart);
+    And(a=pPic, b=io, out=selPic);
+    And(a=pPit, b=io, out=selPit);
+    And(a=pUart, b=io, out=selUart);
+    PIC8259(irq[0]=timerIrq, irq[1]=teclaIrq, irq[4]=uartIrq, irq[6]=discoIrq, sel=selPic,
+            a0=a0, wr=ioWr, data=ad, inta=inta, reset=reset, intr=intr, vector=vector,
+            dataOut=picOut);
+    PIT8253(sel=selPit, a=a01, wr=ioWr, data=ad, hold=timerHold, reset=reset, out0=timerIrq);
+    UART8250(sel=selUart, a=a012, wr=ioWr, rd=ioRd, data=ad, rxData=rxData,
+             rxStrobe=rxStrobe, reset=reset, dataOut=uartOut, txData=txData,
+             txStrobe=txStrobe, irq=uartIrq);
+    // CGA sem "neve": sempre dá para escrever, e o MINIX não precisa esperar (3DAh, bit 3)
+    PortasPC(port=addr, wr=ioWr, rd=ioRd, data=ad, scan=scan, foraDaTela=true,
+             dataOut=pcOut, lido=teclaLida, cursor=cursor, inicio=inicio, forma=forma);
+    DMA8237(port=addr, wr=ioWr, data=ad, dreq=dreq, reset=reset,
+            dack=dack, tc=tc, paraMem=paraMem, addr=dmaAddr, pagina=dmaPag);
+    FDC765(port=addr, wr=ioWr, rd=ioRd, data=ad, dack=dack, tc=tc, memByte=memOut,
+           discoA=discoA, discoB=discoB, reset=reset,
+           dataOut=fdcOut, dreq=dreq, discoByte=discoByte, irq=discoIrq);
+    Or16(a[0..7]=picOut, b[0..7]=uartOut, out[0..7]=io1);
+    Or16(a[0..7]=pcOut, b[0..7]=fdcOut, out[0..7]=io2);
+    Or16(a[0..7]=io1, b[0..7]=io2, out[0..7]=ioData);
+
+    // ---- dado para a CPU: vetor (INTA), memória ou E/S ----
+    Mux16(a[0..7]=memOut, b[0..7]=ioData, sel=io, out[0..7]=busData);
+    Mux16(a[0..7]=busData, b[0..7]=vector, sel=inta, out[0..7]=cpuIn);
+}

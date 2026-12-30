@@ -1,0 +1,87 @@
+// Computador 8088-Minix1 -- camada 5 (computador)
+/**
+ * DMA (acesso direto à memória), inspirado no 8237: passa bytes entre a controladora
+ * de disquete e a memória sem a CPU. Só existe o canal 2, o do disquete no PC.
+ *   porta 04h  endereço (byte baixo, depois o alto)
+ *   porta 05h  quantos bytes, menos 1 (byte baixo, depois o alto)
+ *   porta 0Ah  máscara: bits 1..0 = canal, bit 2 = 1 bloqueia
+ *   porta 0Bh  modo:    bits 1..0 = canal, bit 2 = 1 do disco para a memória
+ *   porta 0Ch  o próximo byte de 04h/05h é o baixo (o valor escrito não importa)
+ *   porta 81h  os 4 bits de cima do endereço (a "página")
+ * O endereço conta só 16 bits: como no PC, uma transferência não atravessa 64 KB.
+ *
+ *   dreq   a controladora tem (ou quer) um byte
+ *   dack   é agora: neste clock a memória é do DMA, no endereço pagina:addr. Nunca em
+ *          dois clocks seguidos, para a CPU também andar
+ *   tc     este é o último byte; depois dele o canal fica bloqueado
+ *   paraMem  1 = grava na memória; 0 = lê dela
+ *   wr     escrita de E/S (um clock) na porta port, com o valor data
+ */
+CHIP DMA8237 {
+    IN port[16], wr, data[8], dreq, reset;
+    OUT dack, tc, paraMem, addr[16], pagina[4];
+
+    PARTS:
+    // ---- quais portas ----
+    Or8Way(in=port[8..15], out=alto);
+    Or8Way(in[0..3]=port[4..7], in[4]=alto, in[5..7]=false, out=n0x);
+    Not(in=n0x, out=s0x);                               // 00h-0Fh
+    And(a=s0x, b=wr, out=w0x);
+    DMux(in=w0x, sel=port[3], a=wConta, b=wCtl);        // 00h-07h / 08h-0Fh
+    DMux8Way(in=wConta, sel=port[0..2], e=w4, f=w5);
+    DMux8Way(in=wCtl, sel=port[0..2], c=wA, d=wB, e=wC);
+    Or8Way(in[0..5]=port[1..6], in[6]=alto, in[7]=false, out=n81a);
+    Not(in=n81a, out=s81a);
+    And(a=port[7], b=port[0], out=p81);
+    And(a=s81a, b=p81, out=s81);
+    And(a=s81, b=wr, out=w81);
+    Register8(in=data, load=w81, out[0..3]=pagina);
+
+    // ---- byte baixo ou alto? ----
+    Xor(a=segundo, b=wConta, out=ff1);
+    Or(a=wC, b=reset, out=ffZ);
+    Not(in=ffZ, out=nffZ);
+    And(a=ff1, b=nffZ, out=ffN);
+    DFF(in=ffN, out=segundo);
+    Not(in=segundo, out=primeiro);
+
+    // ---- máscara e modo: só valem para o canal 2 ----
+    Not(in=data[0], out=nd0);
+    And(a=data[1], b=nd0, out=canal2);
+    And(a=wA, b=canal2, out=wMasc);
+    And(a=wB, b=canal2, out=wModo);
+    Bit(in=data[2], load=wModo, out=paraMem);
+    Mux(a=true, b=data[2], sel=wMasc, out=m1);          // reset ou fim: bloqueia
+    Or(a=m1, b=reset, out=mascN);
+    Or(a=wMasc, b=fim, out=mL1);
+    Or(a=mL1, b=reset, out=mascL);
+    Bit(in=mascN, load=mascL, out=masc);
+    Not(in=masc, out=livre);
+
+    // ---- a vez do DMA ----
+    And(a=dreq, b=livre, out=pode);
+    Not(in=antes, out=nAntes);
+    And(a=pode, b=nAntes, out=vai, out=dack);
+    DFF(in=vai, out=antes);
+
+    // ---- endereço: +1 por byte ----
+    And(a=w4, b=primeiro, out=w4lo);
+    And(a=w4, b=segundo, out=w4hi);
+    Inc16(in=ender, out=enderInc);
+    Mux16(a[0..7]=data, a[8..15]=data, b=enderInc, sel=vai, out=enderN);
+    Or(a=w4lo, b=vai, out=eLo);
+    Or(a=w4hi, b=vai, out=eHi);
+    RegisterW(in=enderN, loadLo=eLo, loadHi=eHi, out=ender, out=addr);
+
+    // ---- contagem: -1 por byte; o último é o do zero ----
+    And(a=w5, b=primeiro, out=w5lo);
+    And(a=w5, b=segundo, out=w5hi);
+    Add16(a=conta, b=true, out=contaM1);
+    Mux16(a[0..7]=data, a[8..15]=data, b=contaM1, sel=vai, out=contaN);
+    Or(a=w5lo, b=vai, out=cLo);
+    Or(a=w5hi, b=vai, out=cHi);
+    RegisterW(in=contaN, loadLo=cLo, loadHi=cHi, out=conta);
+    Or16Way(in=conta, out=falta);
+    Not(in=falta, out=zero);
+    And(a=vai, b=zero, out=fim, out=tc);
+}

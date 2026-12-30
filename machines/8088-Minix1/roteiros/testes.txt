@@ -1,0 +1,16 @@
+# A bateria de testes do sistema que acompanha o MINIX 1.1, no disquete 4 (unidade B).
+# Ela grava na própria pasta, e o disquete vem cheio: abre espaço (na cópia) apagando
+# as fontes do editor mined.
+inclui login.txt
+digita /etc/mount /dev/fd1 /user
+espera mounted
+espera #
+digita rm /user/commands/mined1.c /user/commands/mined2.c
+espera #
+digita cd /user/test
+espera #
+prazo 6000
+digita run
+espera All tests completed.
+espera #
+fim

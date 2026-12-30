@@ -1,0 +1,20 @@
+# Escreve, compila (cc) e roda um programa em C, tudo dentro do MINIX.
+inclui login.txt
+digita cd /tmp
+espera #
+digita cat > ola.c
+digita main()
+digita {
+digita   int i; long f = 1;
+digita   for (i = 1; i <= 10; i++) f = f * i;
+digita   printf("Ola do C no MINIX: 10! = %D\n", f);
+digita }
+ctrl D
+espera #
+prazo 3000
+digita cc ola.c
+espera #
+digita a.out
+espera 10! = 3628800
+espera #
+fim

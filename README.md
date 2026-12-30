@@ -11,6 +11,7 @@ Hack (nand2tetris), Intel 8086, Intel 8088 e outras. Simulação, circuitos Logi
 | Hack (nand2tetris) | [`machines/hack`](machines/hack) | HDL do curso, Verilog (Tang Nano 9K), Logisim | projetos 1–5 concluídos; roda simulado e na placa |
 | Intel 8086 | [`machines/8086`](machines/8086) | HDL do curso (sobre as portas do Hack), microcódigo, Verilog (simulado), Logisim | ISA completa, validada com a SingleStepTests; FPGA pendente |
 | Intel 8088 | [`machines/8088`](machines/8088) | a do 8086 com barramento de 8 bits: HDL do curso, microcódigo, Verilog (simulado, com versão para a Tang Nano 9K), Logisim | validada com a SingleStepTests de um 8088 real; dá boot no DOS 6.22 na simulação; falta testar na placa |
+| 8088-Minix1 | [`machines/8088-Minix1`](machines/8088-Minix1) | o 8088 com os chips de um IBM PC (disquete NEC 765, DMA, vídeo CGA, teclado): HDL do curso, Verilog (simulado) | dá boot no MINIX 1.1 original e compila C dentro dele; sem versão para placa |
 
 Cada máquina tem um `README.md` (o que é, como está construída, status) e um
 `RUNBOOK.md` (passo a passo para testar, simular e rodar).

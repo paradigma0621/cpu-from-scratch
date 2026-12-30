@@ -1,0 +1,19 @@
+# Do disquete de boot ao login de root. Os outros roteiros incluem este.
+espera Hit key as follows
+espera #
+disquete A 1
+tecla =
+prazo 200
+espera RAM disk loaded
+prazo 60
+espera RETURN.
+disquete A 2
+digita
+espera Please enter date
+espera RETURN.
+digita 122987120000
+espera login:
+digita root
+espera assword:
+digita Geheim
+espera #

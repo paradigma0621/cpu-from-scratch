@@ -1,0 +1,24 @@
+# Comandos, processos e gravação no disquete.
+inclui login.txt
+digita ls -l /
+espera usr
+espera #
+digita date
+espera 1987
+espera #
+digita cat /usr/include/stdio.h | grep define | sort | wc -l
+prazo 200
+espera #
+digita echo Gravado pelo 8088 de Nand > /usr/ola.txt
+espera #
+digita cat /usr/ola.txt
+espera Gravado pelo 8088 de Nand
+espera #
+digita df /dev/fd0
+espera #
+digita sync
+espera #
+digita cd /; /etc/umount /dev/fd0
+espera unmounted
+espera #
+fim

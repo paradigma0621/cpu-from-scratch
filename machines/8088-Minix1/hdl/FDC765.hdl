@@ -1,0 +1,258 @@
+// Computador 8088-Minix1 -- camada 5 (computador)
+/**
+ * Controladora de disquete, um subconjunto do NEC 765 com o registrador da placa do PC:
+ *   3F2h  (escrita) bits 1..0 = unidade, bit 2 = 0 reinicia a controladora,
+ *         bit 3 = 1 deixa passar a interrupção, bits 7..4 = motores (não usados)
+ *   3F4h  (leitura) estado: bit 7 = pode passar um byte por 3F5h, bit 6 = o byte é
+ *         para a CPU, bit 4 = no meio de um comando
+ *   3F5h  comandos e respostas, um byte por vez
+ * Um comando tem três fases: a CPU escreve os bytes dele; a controladora trabalha e
+ * interrompe (IRQ6); a CPU lê o resultado.
+ *   x6h  ler       9 bytes: cmd, cabeça/unidade, C, H, R, N, EOT, GPL, DTL
+ *   x5h  gravar    (iguais)  resultado: ST0 ST1 ST2 C H R N
+ *   0Fh  posicionar o braço: cmd, cabeça/unidade, cilindro      sem resultado
+ *   07h  voltar ao cilindro 0: cmd, unidade                     sem resultado
+ *   08h  o que houve? resultado: ST0 e o cilindro atual
+ *   03h  tempos: cmd e dois bytes, ignorados
+ *   outro: resultado 80h (comando inválido)
+ * Disquete de 360 KB: 40 cilindros, 2 cabeças, 9 setores de 512 bytes por trilha. Um
+ * setor fora disso termina com ST0 = 40h e ST1 = 04h ("não achei").
+ * Os dados passam pelo DMA: dreq pede, dack é a vez, tc avisa que é o último byte.
+ * Com o bit 7 do comando ligado, a leitura continua na outra cabeça depois do setor EOT.
+ * O resultado diz qual seria o PRÓXIMO setor: é como o MINIX confere quantos passaram.
+ *
+ * Antes de cada interrupção ou transferência passam 4096 clocks, o "tempo do braço":
+ * sem ele, a interrupção chegaria antes de o driver do MINIX ir dormir à espera dela.
+ * Não modelados: motor, GPL, DTL, N (sempre 512 bytes), proteção contra gravação.
+ *
+ * Os quatro disquetes ficam no chip Disk, a cada 1024 setores. discoA/discoB dizem
+ * qual deles está na unidade 0/1: trocar o disquete é mudar esses dois bits.
+ *   memByte    o byte que vem da memória (gravar)
+ *   discoByte  o byte que vai para ela (ler)
+ */
+CHIP FDC765 {
+    IN port[16], wr, rd, data[8], dack, tc, memByte[8], discoA[2], discoB[2], reset;
+    OUT dataOut[8], dreq, discoByte[8], irq;
+
+    PARTS:
+    // ---- quais portas: 3F0h-3F7h = 0000 0011 1111 0xxx ----
+    Or8Way(in[0..5]=port[10..15], in[6]=port[3], in[7]=false, out=fora);
+    Not(in=fora, out=dentro);
+    And(a=port[9], b=port[8], out=p98);
+    And(a=port[7], b=port[6], out=p76);
+    And(a=port[5], b=port[4], out=p54);
+    And(a=p98, b=p76, out=p96);
+    And(a=p96, b=p54, out=p94);
+    And(a=p94, b=dentro, out=sel);
+    DMux8Way(in=sel, sel=port[0..2], c=sMotor, e=sEstado, f=sDado);
+    And(a=sMotor, b=wr, out=wMotor);
+    And(a=sDado, b=wr, out=wDado);
+
+    // ---- 3F2h ----
+    Mux16(a[0..7]=data, b=false, sel=reset, out[0..7]=motorN);
+    Or(a=wMotor, b=reset, out=motorL);
+    Register8(in=motorN, load=motorL, out[2]=ligada, out[3]=deixaIrq);
+    Not(in=ligada, out=desligada);
+    Or(a=reset, b=desligada, out=zera);
+    Not(in=zera, out=nzera);
+    DFF(in=ligada, out=ligadaP);
+    Not(in=ligadaP, out=nLigadaP);
+    And(a=ligada, b=nLigadaP, out=acorda);             // fim do reinício
+
+    // ---- em que fase? comando (nem exec nem resp), exec ou resp ----
+    Or(a=exec, b=resp, out=ocupada);
+    Not(in=ocupada, out=escuta);
+    And(a=wDado, b=escuta, out=wCmd);                  // chegou um byte do comando
+    Or8Way(in[0..3]=n, in[4..7]=false, out=nNz);       // n = quantos bytes já passaram
+    Not(in=nNz, out=nZ);
+    And(a=wCmd, b=nZ, out=wPrim);
+    Register8(in=data, load=wPrim, out=cmd, out[7]=mt);
+
+    // ---- qual comando ----
+    Mux16(a[0..7]=cmd, b[0..7]=data, sel=wPrim, out[0..2]=op, out[3]=op3, out[4]=op4);
+    Not(in=op3, out=nop3);
+    Not(in=op4, out=nop4);
+    And(a=nop4, b=nop3, out=op0x);
+    And(a=nop4, b=op3, out=op1x);
+    DMux8Way(in=op0x, sel=op, d=eTempos, f=eGrava, g=eLe, h=eVolta);
+    DMux8Way(in=op1x, sel=op, a=eOque, h=ePosic);
+    Or(a=eLe, b=eGrava, out=eDados);
+    Or(a=ePosic, b=eVolta, out=eBraco);
+    Or(a=ePosic, b=eTempos, out=e3bytes);
+    Or(a=eDados, b=eBraco, out=trabalha);
+    Or(a=trabalha, b=eTempos, out=semResp);
+    Not(in=semResp, out=respJa);                       // 08h e os inválidos
+
+    // ---- este byte é o último do comando? (8, 2, 1 ou 0) ----
+    Xor16(a[0..3]=n, b[0]=eVolta, b[1]=e3bytes, b[3]=eDados, out[0..7]=difCmd);
+    Or8Way(in=difCmd, out=nUltCmd);
+    Not(in=nUltCmd, out=ultCmd);
+    And(a=wCmd, b=ultCmd, out=fimCmd);
+    And(a=fimCmd, b=eDados, out=iniDados);
+    And(a=fimCmd, b=eBraco, out=iniBraco);
+    And(a=fimCmd, b=respJa, out=iniResp);
+    And(a=fimCmd, b=eOque, out=iniOque);
+
+    // ---- a CPU acabou de ler um byte do resultado? era o último? (6, 1 ou 0) ----
+    And(a=sDado, b=rd, out=lendo1);
+    And(a=lendo1, b=resp, out=lendo);
+    DFF(in=lendo, out=lendoP);
+    Not(in=lendo, out=nLendo);
+    And(a=lendoP, b=nLendo, out=leu);
+    Not(in=um, out=dois);
+    And(a=eOque, b=dois, out=resp1);
+    Xor16(a[0..3]=n, b[0]=resp1, b[1]=eDados, b[2]=eDados, out[0..7]=difResp);
+    Or8Way(in=difResp, out=nUltResp);
+    Not(in=nUltResp, out=ultResp);
+    And(a=leu, b=ultResp, out=acabou);
+
+    // ---- contador de bytes da fase ----
+    Or8Way(in[0]=fimCmd, in[1]=acabou, in[2]=fimDados, in[3]=zera, in[4..7]=false, out=nVolta);
+    Or8Way(in[0]=wCmd, in[1]=leu, in[2]=nVolta, in[3..7]=false, out=nL);
+    Inc16(in[0..3]=n, out[0..3]=nInc);
+    Mux16(a[0..3]=nInc, b=false, sel=nVolta, out[0..7]=nN);
+    Register8(in=nN, load=nL, out[0..3]=n, out[0..2]=nBaixo, out[3]=n3);
+
+    // ---- parâmetros ----
+    Not(in=n3, out=nn3);
+    And(a=wCmd, b=nn3, out=wPar);
+    DMux8Way(in=wPar, sel=nBaixo, b=wUni, c=wC, d=wH, e=wR, g=wEot);
+    Register8(in=data, load=wUni, out[0..1]=uni, out[0]=uni0);
+    Register8(in=data, load=wEot, out=eot);
+
+    // ---- C, H, R: avançam a cada setor ----
+    Xor16(a[0..7]=r, b[0..7]=eot, out[0..7]=difEot);
+    Or8Way(in=difEot, out=nNoEot);
+    Not(in=nNoEot, out=noEot);
+    Not(in=mt, out=nmt);
+    Or(a=h0, b=nmt, out=semOutra);
+    And(a=noEot, b=semOutra, out=fimCil);              // acabou o cilindro
+    And(a=noEot, b=mt, out=trocaH);
+    Add16(a[0..7]=c, b[0]=fimCil, out[0..7]=cInc);
+    Mux16(a[0..7]=cInc, b[0..7]=data, sel=wC, out[0..7]=cN);
+    Or(a=wC, b=avanca, out=cL);
+    Register8(in=cN, load=cL, out=c, out[0..6]=c06, out[7]=c7, out[6]=c6, out[5]=c5, out[4]=c4, out[3]=c3);
+    Xor(a=h0, b=trocaH, out=hInc);
+    Mux16(a[0]=hInc, b[0..7]=data, sel=wH, out[0..7]=hN);
+    Or(a=wH, b=avanca, out=hL);
+    Register8(in=hN, load=hL, out=h, out[0]=h0, out[1..7]=h17);
+    Inc16(in[0..7]=r, out[0..7]=rMais);
+    Mux16(a[0..7]=rMais, b[0]=true, sel=noEot, out[0..7]=rInc);
+    Mux16(a[0..7]=rInc, b[0..7]=data, sel=wR, out[0..7]=rN);
+    Or(a=wR, b=avanca, out=rL);
+    Register8(in=rN, load=rL, out=r, out[1]=r1, out[2]=r2, out[3]=r3, out[4..7]=r47);
+
+    // ---- existe esse setor? C < 40, H < 2, 1 <= R <= 9 ----
+    Or(a=c4, b=c3, out=c43);
+    And(a=c5, b=c43, out=c40);
+    Or(a=r1, b=r2, out=r12);
+    And(a=r3, b=r12, out=r10);
+    Or8Way(in=r, out=rNz);
+    Not(in=rNz, out=rZ);
+    Or8Way(in[0..6]=h17, in[7]=rZ, out=ruim1);
+    Or8Way(in[0]=c7, in[1]=c6, in[2]=c40, in[3]=r10, in[4..7]=r47, out=ruim2);
+    Or(a=ruim1, b=ruim2, out=ruim);
+
+    // ---- cilindro atual ----
+    Mux16(a[0..7]=data, b=false, sel=eVolta, out[0..7]=cilN);
+    Register8(in=cilN, load=iniBraco, out=cil);
+
+    // ---- a espera de 4096 clocks; depois o mesmo contador conta os bytes do setor ----
+    Or8Way(in[0]=iniDados, in[1]=iniBraco, in[2]=acorda, in[3..7]=false, out=arma);
+    And(a=espera, b=ct12, out=chegou);
+    Not(in=chegou, out=nChegou);
+    And(a=espera, b=nChegou, out=esp1);
+    Or(a=arma, b=esp1, out=esp2);
+    And(a=esp2, b=nzera, out=espN);
+    DFF(in=espN, out=espera);
+    Or8Way(in[0]=arma, in[1]=chegou, in[2]=avanca, in[3..7]=false, out=ctZ);
+    Or8Way(in[0]=ctZ, in[1]=espera, in[2]=dack, in[3..7]=false, out=ctL);
+    Inc16(in=ct, out=ctInc);
+    Mux16(a=ctInc, b=false, sel=ctZ, out=ctN);
+    Register(in=ctN, load=ctL, out=ct, out[0]=metade, out[1..8]=palavra, out[0..7]=ct07,
+             out[8]=ct8, out[12]=ct12);
+    And(a=chegou, b=exec, out=chegouDados);
+    Not(in=exec, out=nExec);
+    And(a=chegou, b=nExec, out=chegouBraco);
+
+    // ---- transferência ----
+    Not(in=espera, out=nEspera);
+    And(a=exec, b=nEspera, out=dreq);
+    Not16(in[0..7]=ct07, out[0..7]=nct07);
+    Or8Way(in=nct07, out=nCheio07);
+    Not(in=nCheio07, out=cheio07);
+    And(a=cheio07, b=ct8, out=byte511);
+    And(a=dack, b=byte511, out=fimSetor);
+    And(a=dack, b=tc, out=fimTc);
+    Or(a=fimSetor, b=fimTc, out=avanca);
+    Not(in=tc, out=ntc);
+    And(a=avanca, b=ntc, out=segue);
+    And(a=segue, b=fimCil, out=passou);                // o cilindro acabou antes do DMA
+    And(a=chegouDados, b=ruim, out=naoAchou);
+    Or(a=naoAchou, b=passou, out=erro);
+    Or(a=erro, b=fimTc, out=fimDados);
+
+    // ---- fases ----
+    Not(in=fimDados, out=nFimDados);
+    And(a=exec, b=nFimDados, out=ex1);
+    Or(a=ex1, b=iniDados, out=ex2);
+    And(a=ex2, b=nzera, out=exN);
+    DFF(in=exN, out=exec);
+    Not(in=acabou, out=nAcabou);
+    And(a=resp, b=nAcabou, out=rs1);
+    Or(a=rs1, b=fimDados, out=rs2);
+    Or(a=rs2, b=iniResp, out=rs3);
+    And(a=rs3, b=nzera, out=rsN);
+    DFF(in=rsN, out=resp);
+
+    // ---- interrupção: liga no fim do trabalho; o 08h ou a leitura do resultado desliga ----
+    And(a=leu, b=eDados, out=leuDados);
+    Or(a=leuDados, b=iniOque, out=pdZ);
+    Not(in=pdZ, out=npdZ);
+    And(a=pend, b=npdZ, out=pd1);
+    Or(a=pd1, b=fimDados, out=pd2);
+    Or(a=pd2, b=chegouBraco, out=pd3);
+    And(a=pd3, b=nzera, out=pdN);
+    DFF(in=pdN, out=pend);
+    And(a=pend, b=deixaIrq, out=irq);
+
+    // ---- ST0 e ST1 ----
+    And(a=eOque, b=pend, out=temNova);
+    Not(in=temNova, out=nTemNova);
+    And(a=iniResp, b=nTemNova, out=invalido);
+    Bit(in=invalido, load=iniResp, out=um);            // o resultado tem um byte só
+    Or(a=acorda, b=invalido, out=st07);
+    Or(a=acorda, b=erro, out=st06);
+    And(a=fimDados, b=h0, out=st02);
+    Or(a=iniBraco, b=fimDados, out=comUni);
+    Mux16(a[0..1]=uni, b[0..1]=data[0..1], sel=eVolta, out[0..1]=uniAgora);
+    Mux16(a=false, b[0..1]=uniAgora, sel=comUni, out[0..1]=st001);
+    Or(a=comUni, b=st07, out=st0L);
+    Register8(in[0..1]=st001, in[2]=st02, in[5]=iniBraco, in[6]=st06, in[7]=st07, load=st0L, out=st0);
+    Bit(in=naoAchou, load=fimDados, out=st1b2);
+    Bit(in=passou, load=fimDados, out=st1b7);
+
+    // ---- leituras ----
+    Or(a=ocupada, b=nNz, out=noMeio);
+    Mux16(a=false, b[7]=nExec, b[6]=resp, b[4]=noMeio, sel=sEstado, out[0..7]=lEstado);
+    Mux16(a[0..7]=cil, b[2]=st1b2, b[7]=st1b7, sel=eDados, out[0..7]=segundo);
+    Mux8Way16(a[0..7]=st0, b[0..7]=segundo, c=false, d[0..7]=c, e[0..7]=h, f[0..7]=r,
+              g[1]=true, h=false, sel=nBaixo, out[0..7]=resultado);
+    And(a=sDado, b=resp, out=daResp);
+    Mux16(a=false, b[0..7]=resultado, sel=daResp, out[0..7]=lDado);
+    Or16(a[0..7]=lEstado, b[0..7]=lDado, out[0..7]=dataOut);
+
+    // ---- o setor no disco: (C*2 + H)*9 + R - 1, e 1024 por disquete ----
+    Add16(a[0]=h0, a[1..7]=c06, b[3]=h0, b[4..10]=c06, out=trilha9);
+    Add16(a=trilha9, b[0..7]=r, out=soma);
+    Add16(a=soma, b=true, out[0..9]=setor);
+    Mux16(a[0..1]=discoA, b[0..1]=discoB, sel=uni0, out[0..1]=qual);
+    Not(in=metade, out=nMetade);
+    And(a=dack, b=nMetade, out=dackBaixo);
+    Register8(in=memByte, load=dackBaixo, out=baixo);
+    And(a=dack, b=metade, out=dackAlto);
+    And(a=dackAlto, b=eGrava, out=grava);
+    Disk(sector[0..9]=setor, sector[10..11]=qual, sector[12..15]=false, word=palavra,
+         in[0..7]=baixo, in[8..15]=memByte, load=grava, out[0..7]=dLo, out[8..15]=dHi);
+    Mux16(a[0..7]=dLo, b[0..7]=dHi, sel=metade, out[0..7]=discoByte);
+}

@@ -1,0 +1,8 @@
+# O menu de boot também confere o sistema de arquivos de um disquete, pela BIOS.
+espera Hit key as follows
+espera #
+disquete A 2
+prazo 400
+tecla f
+espera #
+fim
