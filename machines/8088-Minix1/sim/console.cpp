@@ -12,7 +12,7 @@
 //   disquete A 2     põe o disquete 2 (de 0 a 3) na unidade A (0) ou B (1)
 //   pausa N          N milhares de clocks
 //   prazo N          desiste se uma espera passar de N milhões de clocks (padrão: 60)
-//   fim              encerra com sucesso
+//   fim              encerra com sucesso (o fim do arquivo também)
 //   inclui ARQUIVO   segue os comandos de outro roteiro da mesma pasta
 #include <csignal>
 #include <cstdio>
@@ -58,11 +58,25 @@ static void digita(unsigned char c) {
 static std::string novo;                        // desde a última espera
 static std::string linha(80, ' ');
 static int linhaAtual = -1, ultimo = -2;
+static std::string mostrado;                    // o que já saiu da linha atual
+static bool escreveu = false;
+
+static void mostra() {                          // o que falta da linha, sem terminar a linha
+    std::string t = linha.substr(0, linha.find_last_not_of(' ') + 1);
+    if (t.compare(0, mostrado.size(), mostrado) != 0) {      // mudou o que já saiu: escreve por cima
+        printf("\r%*s\r", (int)mostrado.size(), "");
+        mostrado.clear();
+    }
+    printf("%s", t.c_str() + mostrado.size());
+    fflush(stdout);
+    mostrado = t;
+}
 
 static void imprime() {
-    size_t f = linha.find_last_not_of(' ');
-    if (f != std::string::npos) printf("%s\n", linha.substr(0, f + 1).c_str());
+    mostra();
+    if (!mostrado.empty()) printf("\n");
     fflush(stdout);
+    mostrado.clear();
     linha.assign(80, ' ');
 }
 
@@ -79,6 +93,7 @@ extern "C" void con_grava(int ender, int dado) {
     }
     if (col == 0 && ultimo >= 0 && ultimo != ender - 2) { imprime(); }
     linha[col] = dado;
+    escreveu = true;
     if (dado != ' ' || ender == ultimo + 2) novo += (char)dado;
     ultimo = ender;
 }
@@ -147,6 +162,13 @@ static std::vector<std::string> passos;
 static size_t passo = 0;
 static long long desde = -1, prazo = 60000000;
 
+static int termina(long long n) {
+    imprime();
+    printf("(roteiro completo em %.1f milhões de clocks)\n", n / 1e6);
+    fflush(stdout);
+    return -2;
+}
+
 static int segue_roteiro(long long n) {
     while (passo < passos.size()) {
         std::string &l = passos[passo];
@@ -174,10 +196,7 @@ static int segue_roteiro(long long n) {
         } else if (cmd == "prazo") {
             prazo = atoll(arg.c_str()) * 1000000;
         } else if (cmd == "fim") {
-            imprime();
-            printf("(roteiro completo em %.1f milhões de clocks)\n", n / 1e6);
-            fflush(stdout);
-            return -2;
+            return termina(n);
         } else {
             printf("*** não entendi: %s\n", l.c_str());
             return -3;
@@ -186,7 +205,7 @@ static int segue_roteiro(long long n) {
         desde = -1;
         if (!teclas.empty()) return -1;
     }
-    return -1;
+    return termina(n);
 }
 
 static bool carrega(const std::string &nome) {
@@ -234,9 +253,14 @@ extern "C" int con_passo(int cursor, int inicio, long long n) {
             desenha(cursor, inicio, n);
             mudou = false; cAntes = cursor; iAntes = inicio;
         }
-    } else if (teclas.empty()) {
-        int r = segue_roteiro(n);
-        if (r != -1) return r;
+    } else {
+        static long long quieto = 0;            // meio milhão de clocks sem escrever: mostra a linha
+        if (escreveu) { escreveu = false; quieto = n + 500000; }
+        else if (quieto && n >= quieto) { quieto = 0; mostra(); }
+        if (teclas.empty()) {
+            int r = segue_roteiro(n);
+            if (r != -1) return r;
+        }
     }
     if (ocupado || teclas.empty()) return -1;
     int c = teclas.front();

@@ -112,12 +112,19 @@ def main():
         cmd.append("+lento")
     if a.roteiro:
         cmd.append("+roteiro=" + os.path.abspath(a.roteiro))
-        r = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, errors="replace")
+        r = subprocess.Popen(cmd, stdout=subprocess.PIPE)
         ok = False
-        for l in r.stdout:
-            ok = ok or l.startswith("(roteiro completo")
-            if not l.startswith("- "):
-                print(l, end="", flush=True)
+        l, saiu = b"", 0               # a linha atual, que pode vir em pedaços, e quanto dela já saiu
+        while pedaco := os.read(r.stdout.fileno(), 65536):
+            for parte in pedaco.splitlines(keepends=True):
+                l += parte
+                ok = ok or l.startswith(b"(roteiro completo")
+                if l != b"-" and not l.startswith(b"- "):      # "- " é recado do Verilator
+                    sys.stdout.buffer.write(l[saiu:])
+                    sys.stdout.buffer.flush()
+                    saiu = len(l)
+                if l.endswith(b"\n"):
+                    l, saiu = b"", 0
         r.wait()
         sys.exit(0 if ok else 1)
     subprocess.run(cmd)
