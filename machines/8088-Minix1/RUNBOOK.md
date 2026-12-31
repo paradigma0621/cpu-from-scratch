@@ -22,16 +22,17 @@ python3 tools/minix.py
 
 O terminal precisa de 80 colunas e 26 linhas. Na primeira vez o Verilator compila a máquina.
 
-1. Aparece o menu de boot. **Troque o disquete antes de continuar**: Alt+2 (Root).
+1. Aparece o menu de boot. **Troque o disquete antes de continuar**: F6 (Root).
 2. Aperte `=`. O MINIX copia o disquete Root para um disco em memória.
-3. Quando ele pedir o disquete `/usr`: Alt+3, Enter.
+3. Quando ele pedir o disquete `/usr`: F7, Enter.
 4. A data: mês, dia, ano, hora, minuto e segundo, dois dígitos cada (`122987120000`). O
    ano vai até 99, sempre de 1900.
 5. Entre como `root`, senha `Geheim`; ou `ast`, senha `Wachtwoord`.
 
 | Tecla | O que faz |
 |---|---|
-| Alt+1 a Alt+4 | põe o disquete 1 a 4 na unidade A |
+| F5 a F8 | põe o disquete 1 a 4 na unidade A |
+| Alt+1 a Alt+4 | o mesmo, se o terminal não usar essas teclas para mudar de aba (o Ptyxis e o GNOME Terminal usam) |
 | Ctrl+] | desliga a máquina |
 
 O disquete 4 já está na unidade B: `/etc/mount /dev/fd1 /user`.

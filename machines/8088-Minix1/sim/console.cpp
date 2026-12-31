@@ -1,7 +1,8 @@
 // O monitor, o teclado e a mão que troca os disquetes do 8088-Minix1 (Verilator, DPI-C).
 //
 // Com o terminal: desenha a tela 80x25 e transforma cada tecla nos códigos do teclado do
-// PC (apertar e soltar). Ctrl+] sai. Alt+1 a Alt+4 põe o disquete 1 a 4 na unidade 0.
+// PC (apertar e soltar). Ctrl+] sai. F5 a F8 põe o disquete 1 a 4 na unidade 0;
+// Alt+1 a Alt+4 também, se o terminal não usar essas teclas para mudar de aba.
 //
 // Com um roteiro: imprime o texto da tela linha a linha, como uma impressora, e segue o
 // arquivo. Um comando por linha; '#' é comentário:
@@ -104,7 +105,7 @@ static void desenha(int cursor, int inicio, long long n) {
         }
     }
     char b[200];
-    snprintf(b, sizeof b, "\033[26;1H\033[7m A: disquete %d   B: disquete %d   Alt+1..4 troca o de A   "
+    snprintf(b, sizeof b, "\033[26;1H\033[7m A: disquete %d   B: disquete %d   F5..F8 troca o de A   "
              "Ctrl+] sai   %6lld M clocks \033[0m", unidade[0] + 1, unidade[1] + 1, n / 1000000);
     s += b;
     int p = (cursor - inicio) & 0x1FFF;
@@ -124,6 +125,11 @@ static int le_terminal() {
             if (b[i + 1] >= '1' && b[i + 1] <= '4') { unidade[0] = b[++i] - '1'; mudou = true; continue; }
             if (b[i + 1] == 'O' && i + 2 < k && b[i + 2] >= 'P' && b[i + 2] <= 'S') {
                 aperta(0x3B + b[i + 2] - 'P', 0); i += 2; continue;      // F1 a F4
+            }
+            if (i + 4 < k && b[i + 1] == '[' && b[i + 2] == '1' && b[i + 4] == '~') {
+                static const char F5a8[] = "5789";            // ESC [15~ [17~ [18~ [19~
+                if (const char *q = strchr(F5a8, b[i + 3])) { unidade[0] = q - F5a8; mudou = true; }
+                i += 4; continue;
             }
             if (b[i + 1] == '[' && i + 2 < k) {
                 const char *S = "ABCD"; static const int COD[] = {0x48, 0x50, 0x4D, 0x4B};

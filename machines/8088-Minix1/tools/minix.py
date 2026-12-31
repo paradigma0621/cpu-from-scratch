@@ -3,7 +3,8 @@
 
 Uso: minix.py [--roteiro arquivo] [--discos a,b,c,d] [--novos] [--ciclos N] [--lento] [--portas]
   sem --roteiro  a tela aparece no terminal (use uma janela de 80x26 ou maior);
-                 Alt+1 a Alt+4 troca o disquete da unidade 0, Ctrl+] sai
+                 F5 a F8 (ou Alt+1 a Alt+4) troca o disquete da unidade 0,
+                 Ctrl+] sai
   --roteiro      digita e confere sozinho (ver roteiros/ e sim/console.cpp)
   --discos       quais disquetes ficam à mão (padrão: 1,2,3,4; os 5 a 8 são as fontes).
                  Também aceita o caminho de uma imagem de 360 KB
